@@ -21,6 +21,7 @@ import '../sheets/rent_change_sheet.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
+import '../widgets/hero_card.dart';
 import '../widgets/parts.dart';
 import '../widgets/tenant_parts.dart';
 import 'document_screen.dart';
@@ -41,6 +42,9 @@ class _TenantScreenState extends State<TenantScreen> {
   static const _firstRows = 12;
   bool _allRows = false;
 
+  /// The ledger, the money around it, or who they are.
+  int _view = 0;
+
   Future<void> _delete(Store s, Tenant t) async {
     final nav = Navigator.of(context);
     if (await deleteTenants(context, {t.id})) nav.pop();
@@ -60,7 +64,7 @@ class _TenantScreenState extends State<TenantScreen> {
     if (b == null) {
       return const SubPage(
         title: 'ভাড়াটিয়া',
-        children: [EmptyCard('এই ভাড়াটিয়া আর নেই')],
+        children: [EmptyLine('এই ভাড়াটিয়া আর নেই')],
       );
     }
     final t = b.tenant;
@@ -84,88 +88,62 @@ class _TenantScreenState extends State<TenantScreen> {
         onTap: () => openPage(context, TenantForm(edit: t)),
       ),
       children: [
-        AppCard(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  TenantAvatar(t, size: 56),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Figure(
-                      due > 0 ? 'মোট বাকি' : 'মাসিক ভাড়া',
-                      tk(due > 0 ? due : b.rentFor(cur)),
-                      size: AppText.pageTitle,
-                      color: due > 0 ? AppColors.red : AppColors.ink,
-                    ),
-                  ),
-                ],
+        HeroCard(
+          tone: due <= 0
+              ? HeroTone.clear
+              : now.months > 1 || dayOf(s.today) > s.dueDay
+              ? HeroTone.owe
+              : HeroTone.even,
+          label: due > 0 ? 'মোট বাকি' : now.text,
+          amount: due > 0 ? due : null,
+          title: 'কিছু বাকি নেই',
+          detail: [
+            if (due > 0) now.text,
+            'মাসে ${tk(b.rentFor(cur))}',
+            if (b.credit > 0) 'অগ্রিম ${tk(b.credit)}',
+          ].join(' · '),
+          corner: TenantAvatar(t, size: 48),
+          stub: [
+            if (payable != null)
+              AppButton(
+                due > 0 ? 'ভাড়া আদায়' : 'আগাম ভাড়া',
+                key: const ValueKey('pay'),
+                small: true,
+                onTap: () => openPaySheet(context, b.id),
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  Pill.tone(now.text, switch (now.months) {
-                    0 => Tone.ok,
-                    1 => Tone.warn,
-                    _ => Tone.bad,
-                  }),
-                  if (!t.active) Pill('${dmy(t.leftDate!)} চলে গেছেন'),
-                  if (due > 0) Pill('ভাড়া ${tk(b.rentFor(cur))}'),
-                  Pill('অগ্রিম ${tk(b.credit)}'),
-                  if (t.leaseEnd case final end? when t.active)
-                    _expiry('চুক্তি', end, s.today),
-                ],
+            AppButton(
+              'মেসেজ',
+              small: true,
+              kind: ButtonKind.onTint,
+              onTap: () => openMessageSheet(
+                context,
+                b.id,
+                b.owed(cur).firstOrNull?.month ?? b.lastMonth(cur),
               ),
-              if (payable != null) ...[
-                const SizedBox(height: 16),
-                AppButton(
-                  due > 0 ? 'ভাড়া আদায়' : 'আগাম ভাড়া নিন',
-                  key: const ValueKey('pay'),
-                  icon: LucideIcons.banknote,
-                  onTap: () => openPaySheet(context, b.id),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  for (final (i, (icon, text, onTap)) in [
-                    (
-                      LucideIcons.phone,
-                      'কল',
-                      t.phone.isEmpty ? null : () => call(context, t.phone),
-                    ),
-                    (
-                      LucideIcons.send,
-                      'মেসেজ',
-                      () => openMessageSheet(
-                        context,
-                        b.id,
-                        b.owed(cur).firstOrNull?.month ?? b.lastMonth(cur),
-                      ),
-                    ),
-                    (
-                      LucideIcons.fileText,
-                      'PDF',
-                      () => sharePdf(
-                        context,
-                        'khatian.pdf',
-                        () => statementPdf([
-                          (book: b, building: s.property(t.propertyId)?.name),
-                        ], s.today),
-                      ),
-                    ),
-                  ].indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(child: _Quick(icon, text, onTap)),
+            ),
+            if (t.phone.isNotEmpty)
+              AppButton(
+                'কল',
+                small: true,
+                kind: ButtonKind.onTint,
+                onTap: () => call(context, t.phone),
+              ),
+          ],
+          children: [
+            if (!t.active || t.leaseEnd != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (!t.active) Pill('${dmy(t.leftDate!)} চলে গেছেন'),
+                    if (t.leaseEnd case final end? when t.active)
+                      _expiry('চুক্তি', end, s.today),
                   ],
-                ],
+                ),
               ),
-            ],
-          ),
+          ],
         ),
         for (final (month, c) in unread.reversed.take(3))
           Padding(
@@ -181,154 +159,172 @@ class _TenantScreenState extends State<TenantScreen> {
               ),
             ),
           ),
-        const SectionTitle('খতিয়ান', count: 'মাস ধরে'),
-        if (rows.isEmpty)
-          EmptyCard('${mLabel(t.since)} থেকে হিসাব শুরু হবে')
-        else
-          RowsCard(
-            rows: [
-              for (final r in _allRows ? rows : rows.take(_firstRows))
-                _Month(b, r),
-              if (!_allRows && rows.length > _firstRows)
-                Center(
-                  child: LinkText(
-                    'আগের আরও ${bn(rows.length - _firstRows)} মাস',
-                    onTap: () => setState(() => _allRows = true),
-                  ),
-                ),
-            ],
-          ),
-        SectionTitle(
-          'অগ্রিম',
-          count: 'হাতে ${tk(b.credit)}',
-          trailing: Row(
-            children: [
-              if (b.credit > 0)
-                LinkText(
-                  'ফেরত',
-                  key: const ValueKey('refund_advance'),
-                  onTap: () => openAdvanceSheet(context, b.id, refund: true),
-                ),
-              const SizedBox(width: 8),
-              LinkText(
-                '+ যোগ',
-                key: const ValueKey('add_advance'),
-                onTap: () => openAdvanceSheet(context, b.id),
-              ),
-            ],
-          ),
+        const SizedBox(height: 20),
+        TextTabs(
+          const ['খতিয়ান', 'টাকা', 'তথ্য'],
+          _view,
+          (i) => setState(() => _view = i),
         ),
-        _advances(b),
-        SectionTitle(
-          'ভাড়ার সাথে চার্জ',
-          trailing: LinkText(
-            '+ যোগ',
-            key: const ValueKey('add_charge'),
-            onTap: () => openChargeSheet(context, b.id),
-          ),
-        ),
-        if (b.charges.isEmpty)
-          const EmptyCard('বিদ্যুৎ, পানি বা সার্ভিস চার্জ থাকলে যোগ করুন')
-        else
-          RowsCard(
-            rows: [
-              for (final c in b.charges)
-                Tap(
-                  onTap: () => openChargeSheet(context, b.id, edit: c),
-                  child: _Line(
-                    icon: chargeIcon(c.info),
-                    title: c.info.name,
-                    detail: c.since == null ? '' : '${mLabel(c.since!)} থেকে',
-                    value: chargePrice(c.info),
-                  ),
-                ),
-            ],
-          ),
-        SectionTitle(
-          'ভাড়ার ইতিহাস',
-          trailing: LinkText(
-            'ভাড়া বদলান',
-            key: const ValueKey('change_rent'),
-            onTap: () => openRentChangeSheet(context, b.id),
-          ),
-        ),
-        RowsCard(
-          rows: [
-            for (final c in b.changes.reversed)
-              _Line(
-                title: '${mLabel(c.month)} থেকে',
-                value: tk(c.amount),
-                onDelete: () => _drop(
-                  'rent_changes',
-                  c.id,
-                  '${mLabel(c.month)}-এর ভাড়া বদল মুছে ফেলা হয়েছে',
-                ),
-              ),
-            _Line(title: '${mLabel(t.since)} থেকে', value: tk(t.rent)),
-          ],
-        ),
-        SectionTitle(
-          'নথি',
-          count: b.documents.isEmpty ? null : '${bn(b.documents.length)}টি',
-          trailing: LinkText(
-            '+ যোগ',
-            key: const ValueKey('add_document'),
-            onTap: () => openDocumentSheet(context, b.id),
-          ),
-        ),
-        if (b.documents.isEmpty)
-          const EmptyCard('এনআইডি, চুক্তিপত্র আর অন্যান্য কাগজের ছবি রাখুন')
-        else
-          RowsCard(
-            rows: [
-              for (final d in b.documents)
-                Tap(
-                  onTap: () => openPage(context, DocumentScreen(d)),
-                  child: _Line(
-                    icon: d.isPdf ? LucideIcons.fileText : LucideIcons.image,
-                    title: d.name,
-                    detail: [
-                      if (d.name != d.type) d.type,
-                      if (d.expiry case final e?)
-                        '${e.compareTo(s.today) < 0 ? 'মেয়াদ শেষ' : 'মেয়াদ'} ${dmy(e)}',
-                      if (s.refusal(d.fileId) case final why?)
-                        why
-                      else if (s.waiting(d.fileId))
-                        'সার্ভারে যাওয়া বাকি',
-                    ].join(' · '),
-                    onDelete: () =>
-                        _drop('documents', d.id, '${d.name} মুছে ফেলা হয়েছে'),
-                  ),
-                ),
-            ],
-          ),
-        ..._details(t),
-        const SizedBox(height: 24),
-        if (t.active)
-          AppButton(
-            'চলে গেছেন',
-            key: const ValueKey('move_out'),
-            icon: LucideIcons.logOut,
-            kind: ButtonKind.outline,
-            onTap: () => openMoveOutSheet(context, b.id),
-          )
-        else
-          AppButton(
-            'ফিরিয়ে আনুন',
-            key: const ValueKey('bring_back'),
-            icon: LucideIcons.undo2,
-            kind: ButtonKind.outline,
-            onTap: () => bringBack(context, b.id),
-          ),
         const SizedBox(height: 8),
-        AppButton(
-          'ভাড়াটিয়া মুছুন',
-          kind: ButtonKind.danger,
-          onTap: () => _delete(s, t),
-        ),
+        ...switch (_view) {
+          0 => _ledger(s, b, rows),
+          1 => _money(b),
+          _ => _about(s, b),
+        },
       ],
     );
   }
+
+  List<Widget> _ledger(Store s, Book b, List<RentRow> rows) => [
+    if (rows.isEmpty)
+      EmptyLine('${mLabel(b.tenant.since)} থেকে হিসাব শুরু হবে।')
+    else
+      for (final r in _allRows ? rows : rows.take(_firstRows)) _Month(b, r),
+    if (!_allRows && rows.length > _firstRows)
+      Center(
+        child: LinkText(
+          'আগের আরও ${bn(rows.length - _firstRows)} মাস',
+          onTap: () => setState(() => _allRows = true),
+        ),
+      ),
+    const SizedBox(height: 16),
+    AppButton(
+      'খতিয়ান PDF',
+      icon: LucideIcons.fileText,
+      kind: ButtonKind.soft,
+      onTap: () => sharePdf(
+        context,
+        'khatian.pdf',
+        () => statementPdf([
+          (book: b, building: s.property(b.tenant.propertyId)?.name),
+        ], s.today),
+      ),
+    ),
+  ];
+
+  List<Widget> _money(Book b) => [
+    SectionTitle(
+      'অগ্রিম',
+      first: true,
+      count: 'হাতে ${tk(b.credit)}',
+      trailing: Row(
+        children: [
+          if (b.credit > 0) ...[
+            LinkText(
+              'ফেরত',
+              key: const ValueKey('refund_advance'),
+              onTap: () => openAdvanceSheet(context, b.id, refund: true),
+            ),
+            const SizedBox(width: 8),
+          ],
+          LinkText(
+            'যোগ করুন',
+            key: const ValueKey('add_advance'),
+            onTap: () => openAdvanceSheet(context, b.id),
+          ),
+        ],
+      ),
+    ),
+    _advances(b),
+    SectionTitle(
+      'ভাড়ার সাথে চার্জ',
+      trailing: LinkText(
+        'যোগ করুন',
+        key: const ValueKey('add_charge'),
+        onTap: () => openChargeSheet(context, b.id),
+      ),
+    ),
+    if (b.charges.isEmpty)
+      const EmptyLine('বিদ্যুৎ, পানি বা সার্ভিস চার্জ থাকলে যোগ করুন।')
+    else
+      for (final c in b.charges)
+        LedgerRow(
+          leading: IconTile(chargeIcon(c.info)),
+          title: c.info.name,
+          detail: [
+            chargePrice(c.info),
+            if (c.since != null) '${mLabel(c.since!)} থেকে',
+          ].join(' · '),
+          trailing: rowArrow,
+          onTap: () => openChargeSheet(context, b.id, edit: c),
+        ),
+    SectionTitle(
+      'মাসিক ভাড়া',
+      trailing: LinkText(
+        'ভাড়া বদলান',
+        key: const ValueKey('change_rent'),
+        onTap: () => openRentChangeSheet(context, b.id),
+      ),
+    ),
+    for (final c in b.changes.reversed)
+      _Line(
+        title: '${mLabel(c.month)} থেকে',
+        value: tk(c.amount),
+        onDelete: () => _drop(
+          'rent_changes',
+          c.id,
+          '${mLabel(c.month)}-এর ভাড়া বদল মুছে ফেলা হয়েছে',
+        ),
+      ),
+    _Line(title: '${mLabel(b.tenant.since)} থেকে', value: tk(b.tenant.rent)),
+  ];
+
+  List<Widget> _about(Store s, Book b) => [
+    ..._details(b.tenant),
+    SectionTitle(
+      'নথি',
+      count: b.documents.isEmpty ? null : '${bn(b.documents.length)}টি',
+      trailing: LinkText(
+        'যোগ করুন',
+        key: const ValueKey('add_document'),
+        onTap: () => openDocumentSheet(context, b.id),
+      ),
+    ),
+    if (b.documents.isEmpty)
+      const EmptyLine('এনআইডি, চুক্তিপত্র আর অন্যান্য কাগজের ছবি রাখুন।')
+    else
+      for (final d in b.documents)
+        Tap(
+          onTap: () => openPage(context, DocumentScreen(d)),
+          child: _Line(
+            icon: d.isPdf ? LucideIcons.fileText : LucideIcons.image,
+            title: d.name,
+            detail: [
+              if (d.name != d.type) d.type,
+              if (d.expiry case final e?)
+                '${e.compareTo(s.today) < 0 ? 'মেয়াদ শেষ' : 'মেয়াদ'} ${dmy(e)}',
+              if (s.refusal(d.fileId) case final why?)
+                why
+              else if (s.waiting(d.fileId))
+                'সার্ভারে যাওয়া বাকি',
+            ].join(' · '),
+            onDelete: () =>
+                _drop('documents', d.id, '${d.name} মুছে ফেলা হয়েছে'),
+          ),
+        ),
+    const SizedBox(height: 32),
+    if (b.tenant.active)
+      AppButton(
+        'চলে গেছেন',
+        key: const ValueKey('move_out'),
+        icon: LucideIcons.logOut,
+        kind: ButtonKind.soft,
+        onTap: () => openMoveOutSheet(context, b.id),
+      )
+    else
+      AppButton(
+        'ফিরিয়ে আনুন',
+        key: const ValueKey('bring_back'),
+        icon: LucideIcons.undo2,
+        kind: ButtonKind.soft,
+        onTap: () => bringBack(context, b.id),
+      ),
+    AppButton(
+      'ভাড়াটিয়া মুছুন',
+      kind: ButtonKind.danger,
+      onTap: () => _delete(s, b.tenant),
+    ),
+  ];
 
   Widget _expiry(String what, String date, String today) =>
       switch (daysBetween(today, date)) {
@@ -371,9 +367,9 @@ class _TenantScreenState extends State<TenantScreen> {
     ]..sort((x, y) => y.$1.compareTo(x.$1));
     final deposit = b.tenant.deposit;
     if (lines.isEmpty && deposit <= 0) {
-      return const EmptyCard('জামানত বা অগ্রিম নেওয়া হয়নি');
+      return const EmptyLine('জামানত বা অগ্রিম নেওয়া হয়নি।');
     }
-    return RowsCard(
+    return RowList(
       rows: [
         for (final (_, w) in lines) w,
         if (deposit > 0)
@@ -408,8 +404,8 @@ class _TenantScreenState extends State<TenantScreen> {
       ('নোট', t.note),
     ].where((f) => f.$2.isNotEmpty);
     return [
-      const SectionTitle('পরিচয়'),
-      RowsCard(rows: [for (final (k, v) in facts) Fact(k, v)]),
+      const SectionTitle('পরিচয়', first: true),
+      RowList(rows: [for (final (k, v) in facts) Fact(k, v)]),
     ];
   }
 }
@@ -429,36 +425,6 @@ Future<void> sharePdf(
   }
 }
 
-class _Quick extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final VoidCallback? onTap;
-
-  const _Quick(this.icon, this.text, this.onTap);
-
-  @override
-  Widget build(BuildContext context) => Tap(
-    onTap: onTap,
-    child: Opacity(
-      opacity: onTap == null ? 0.4 : 1,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: AppColors.paper2,
-          borderRadius: BorderRadius.circular(AppRadius.tile),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: AppIcon.s18, color: AppColors.green),
-            const SizedBox(height: 4),
-            Txt(text, size: AppText.meta2, maxLines: 1),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 class _Month extends StatelessWidget {
   final Book book;
   final RentRow row;
@@ -466,44 +432,24 @@ class _Month extends StatelessWidget {
   const _Month(this.book, this.row);
 
   @override
-  Widget build(BuildContext context) => Tap(
-    key: ValueKey('month_${row.month}'),
-    onTap: () => openMonthSheet(context, book.id, row.month),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Txt.b(row.label),
-                Txt.sub(
-                  row.status == RowStatus.part
-                      ? '${tk(row.paid)} দিয়েছেন, বাকি ${tk(row.left)}'
-                      : [
-                          if (row.rentDetail.isNotEmpty) row.rentDetail,
-                          if (row.charges.isNotEmpty)
-                            'ভাড়া + ${row.charges.map((c) => c.name).join(', ')}',
-                        ].join(' · '),
-                  maxLines: 2,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Txt.b(tk(row.due > 0 ? row.due : row.paid)),
-              const SizedBox(height: 4),
-              StatusPill(row.status),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final (text, icon, bg, fg) = statusLook(row.status);
+    return LedgerRow(
+      key: ValueKey('month_${row.month}'),
+      leading: IconTile(icon, bg: bg, fg: fg),
+      title: row.label,
+      detail: row.status == RowStatus.part
+          ? '${tk(row.paid)} দিয়েছেন, বাকি ${tk(row.left)}'
+          : [
+              if (row.rentDetail.isNotEmpty) row.rentDetail,
+              if (row.charges.isNotEmpty)
+                'ভাড়া + ${row.charges.map((c) => c.name).join(', ')}',
+            ].join(' · '),
+      value: tk(row.due > 0 ? row.due : row.paid),
+      valueDetail: text,
+      onTap: () => openMonthSheet(context, book.id, row.month),
+    );
+  }
 }
 
 class _Line extends StatelessWidget {
@@ -522,37 +468,18 @@ class _Line extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 54),
-    padding: EdgeInsets.fromLTRB(16, 8, onDelete == null ? 16 : 4, 8),
-    child: Row(
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: AppIcon.s18, color: AppColors.green),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Txt(title, weight: FontWeight.w700),
-              if (detail.isNotEmpty) Txt.sub(detail, height: 1.35),
-            ],
-          ),
-        ),
-        if (value != null) ...[
-          const SizedBox(width: 8),
-          Txt(value!, size: AppText.label2),
-        ],
-        if (onDelete != null)
-          IconTap(
+  Widget build(BuildContext context) => LedgerRow(
+    leading: icon == null ? null : IconTile(icon!),
+    title: title,
+    detail: detail,
+    value: value,
+    trailing: onDelete == null
+        ? null
+        : IconTap(
             LucideIcons.trash2,
             label: 'মুছুন',
             color: AppColors.ink3,
             onTap: onDelete,
           ),
-      ],
-    ),
   );
 }

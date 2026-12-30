@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,16 @@ import 'local_db.dart';
 import 'session.dart';
 
 enum SyncStatus { idle, syncing, offline, failed }
+
+/// What the signed-in person should see: a wait for their data, the first
+/// steps, or the app.
+enum Stage { loading, setup, ready }
+
+/// How far a new landlord has said they are; kept on the phone.
+enum SetupMark { started, charged, done }
+
+/// The step to do next, in order.
+enum SetupStep { building, charges, tenant, done }
 
 /// All of the app's data. Every change lands on the phone first and is sent
 /// to the server when it can be reached.
@@ -67,6 +78,12 @@ class Store extends ChangeNotifier {
   Timer? _timer;
   bool _disposed = false;
 
+  /// A sync has ended since sign-in, well or not.
+  bool _tried = false;
+
+  /// There was something here, so an empty app is not a new one.
+  bool _used = false;
+
   Store(this._db, this.session, this.files);
 
   static final _uuid = const Uuid();
@@ -104,6 +121,8 @@ class Store extends ChangeNotifier {
     _meta = {};
     status = SyncStatus.idle;
     syncError = null;
+    _tried = false;
+    _used = false;
     _rebuild();
   }
 
@@ -246,6 +265,9 @@ class Store extends ChangeNotifier {
       final byUnit = unitKey(a.tenant.unit).compareTo(unitKey(b.tenant.unit));
       return byUnit != 0 ? byUnit : a.id.compareTo(b.id);
     });
+    if (properties.isNotEmpty || books.isNotEmpty || templates.isNotEmpty) {
+      _used = true;
+    }
   }
 
   // ── Changing it ─────────────────────────────────────────────────────────
@@ -537,6 +559,81 @@ class Store extends ChangeNotifier {
     return res['has_more'] == true || _pendingRows > 0;
   }
 
+  // ── Starting over ───────────────────────────────────────────────────────
+
+  /// Deletes everything this account has in the app, on the server and so on
+  /// its other phones too, then leaves this one as after a first sign-in.
+  /// [onProgress] is told how far it is, 0 to 1.
+  ///
+  /// Nothing is deleted unless the server answers first. Cut short after
+  /// that, the deletes still to be sent go with the next sync, and calling
+  /// this again finishes the work.
+  Future<void> reset(void Function(double) onProgress) async {
+    while (_running != null) {
+      await _running;
+    }
+    final work = _reset(onProgress);
+    // A sync asked for meanwhile waits for this and is not told of its errors.
+    _running = work.then((_) {}, onError: (_) {}).whenComplete(() {
+      _running = null;
+    });
+    await work;
+  }
+
+  Future<void> _reset(void Function(double) onProgress) async {
+    _timer?.cancel();
+    onProgress(0);
+    _setStatus(SyncStatus.syncing);
+    try {
+      // Records another phone added must go as well, so fetch them first.
+      while (await _exchange()) {}
+      onProgress(0.1);
+
+      var total = 0;
+      while (true) {
+        final gone = [
+          for (final MapEntry(key: type, value: rows) in _rows.entries)
+            for (final r in rows.values)
+              if (!r.deleted)
+                (type, _edited(type, r.id, r.data, deleted: true)),
+        ];
+        if (gone.isEmpty && _pendingRows == 0) break;
+        await _write(gone);
+        _timer?.cancel();
+        total += gone.length;
+        var more = true;
+        while (more) {
+          more = await _exchange();
+          onProgress(0.1 + 0.8 * (1 - _pendingRows / max(total, 1)));
+        }
+      }
+
+      // The cursor stays: there is no need to fetch what was just deleted.
+      final keep = {
+        for (final k in ['user', 'cursor']) k: ?_meta[k],
+        'synced_at': '${clock.now().millisecondsSinceEpoch}',
+      };
+      await _wipe();
+      _meta = keep;
+      await _db.save(meta: keep);
+      onProgress(1);
+      _setStatus(SyncStatus.idle);
+    } on ApiException catch (e) {
+      _setStatus(e.offline ? SyncStatus.offline : SyncStatus.failed, e.message);
+      if (e.signedOut) {
+        await session.expire();
+      } else {
+        _schedule(const Duration(minutes: 1));
+      }
+      rethrow;
+    } catch (e, st) {
+      debugPrint('reset: $e\n$st');
+      _setStatus(SyncStatus.failed, 'রিসেট করতে সমস্যা হয়েছে।');
+      _schedule(const Duration(minutes: 5));
+      rethrow;
+    }
+  }
+
   // ── Files ───────────────────────────────────────────────────────────────
 
   Set<String> get _uploads => {
@@ -583,12 +680,37 @@ class Store extends ChangeNotifier {
   };
 
   void _setStatus(SyncStatus s, [String? error]) {
+    if (s != SyncStatus.syncing) _tried = true;
     status = s;
     syncError = error;
     if (!_disposed) notifyListeners();
   }
 
   // ── This phone only ─────────────────────────────────────────────────────
+
+  SetupMark? get _setup => SetupMark.values.asNameMap()[_meta['setup']];
+
+  /// Someone who used the app before gets their data, never the first steps.
+  Stage get stage => switch (_setup) {
+    SetupMark.done => Stage.ready,
+    null when _used => Stage.ready,
+    null when !_tried && syncedAt == null => Stage.loading,
+    _ => Stage.setup,
+  };
+
+  SetupStep get setupStep => books.isNotEmpty
+      ? SetupStep.done
+      : properties.isEmpty
+      ? SetupStep.building
+      : _setup == SetupMark.charged
+      ? SetupStep.tenant
+      : SetupStep.charges;
+
+  Future<void> setSetup(SetupMark mark) async {
+    _meta['setup'] = mark.name;
+    notifyListeners();
+    await _db.save(meta: {'setup': mark.name});
+  }
 
   bool get reminding => _meta['remind'] == '1';
 

@@ -9,6 +9,7 @@ import '../sheets/month_sheet.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
+import '../widgets/hero_card.dart';
 import '../widgets/parts.dart';
 import '../widgets/tenant_parts.dart';
 import 'home_shell.dart';
@@ -25,16 +26,26 @@ class ReportScreen extends StatefulWidget {
 class _ReportScreenState extends State<ReportScreen> {
   String _year = curMonth().substring(0, 4);
 
+  /// The bar being looked at; null for the latest.
+  String? _month;
+
+  void _go(String year) => setState(() {
+    _year = year;
+    _month = null;
+  });
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Store>();
     if (s.books.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(16),
+        padding: Gap.pagePadding,
         children: const [
           TabTitle('রিপোর্ট', 'বছরে কত উঠল, কার কত বাকি।'),
-          SizedBox(height: 16),
-          EmptyCard('ভাড়াটিয়া যোগ করলে এখানে হিসাব দেখা যাবে'),
+          Empty(
+            title: 'এখনো কিছু দেখানোর নেই',
+            detail: 'ভাড়াটিয়া যোগ করলে এখানে পুরো বছরের হিসাব দেখা যাবে।',
+          ),
         ],
       );
     }
@@ -79,63 +90,58 @@ class _ReportScreenState extends State<ReportScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: Gap.pagePadding,
       children: [
         const TabTitle('রিপোর্ট', 'বছরে কত উঠল, কার কত বাকি।'),
-        const SizedBox(height: 16),
-        RowsCard(
-          rows: [
-            MonthRow(
-              '${bn(_year)} সাল',
-              onBack: at <= 0
-                  ? null
-                  : () => setState(() => _year = years[at - 1]),
-              onNext: at < 0 || at >= years.length - 1
-                  ? null
-                  : () => setState(() => _year = years[at + 1]),
+        MonthRow(
+          '${bn(_year)} সাল',
+          onBack: at <= 0 ? null : () => _go(years[at - 1]),
+          onNext: at < 0 || at >= years.length - 1
+              ? null
+              : () => _go(years[at + 1]),
+        ),
+        const SizedBox(height: 12),
+        HeroCard(
+          label: 'এ বছরের ভাড়া আদায়',
+          amount: paid,
+          children: [
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: Figure('প্রাপ্য', tk(due))),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Figure(
+                    'বাকি',
+                    tk(left),
+                    color: left > 0 ? AppColors.red : AppColors.ink,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Figure('হাতে অগ্রিম', tk(credit))),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Figure(
-                    'এ বছরের ভাড়া আদায়',
-                    tk(paid),
-                    size: AppText.pageTitle,
-                    color: AppColors.green,
-                  ),
-                  const SizedBox(height: 8),
-                  ProgressBar(percent: due > 0 ? (due - left) / due * 100 : 0),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(child: Figure('প্রাপ্য', tk(due))),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Figure(
-                          'বাকি',
-                          tk(left),
-                          color: left > 0 ? AppColors.red : AppColors.ink,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: Figure('হাতে অগ্রিম', tk(credit))),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Txt.sub(
-                    'এ বছর হাতে এসেছে ${tk(cash)}: নগদ ভাড়া আর জমা অগ্রিম, শুরুর জামানত বাদে।',
-                    height: 1.4,
-                  ),
-                ],
-              ),
+            const SizedBox(height: 12),
+            Txt.sub(
+              'হাতে এসেছে ${tk(cash)}: নগদ ভাড়া আর জমা অগ্রিম, শুরুর জামানত বাদে।',
+              size: AppText.label,
+              color: AppColors.ink2,
+              height: 1.4,
             ),
           ],
         ),
+        const SectionTitle('মাসে মাসে আদায়'),
+        _MonthBars(
+          values: {
+            for (final (m, rows) in monthRows) m: sum(rows, (r) => r.paid),
+          },
+          months: months,
+          at: _month ?? (_year == cur.substring(0, 4) ? cur : months.last),
+          onTap: (m) => setState(() => _month = m),
+        ),
         const SectionTitle('মাস × ভাড়াটিয়া', count: 'ঘরে চাপলে বিস্তারিত'),
         AppCard(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -151,58 +157,59 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
         if (groups.length > 1) ...[
           const SectionTitle('ভবন অনুযায়ী আদায়'),
-          RowsCard(
-            rows: [
-              for (final MapEntry(key: p, value: v) in groups.entries)
-                Fact(
-                  p?.name ?? 'ভবন ছাড়া',
-                  paid > 0 ? '${tk(v)} · ${pct(v / paid * 100)}' : tk(v),
-                ),
-            ],
-          ),
+          for (final MapEntry(key: p, value: v) in groups.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Txt(
+                          p?.name ?? 'ভবন ছাড়া',
+                          size: AppText.bodyLg,
+                          maxLines: 1,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Txt.b(tk(v)),
+                      if (paid > 0) ...[
+                        const SizedBox(width: 8),
+                        Txt.sub(pct(v / paid * 100), size: AppText.label),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ProgressBar(
+                    percent: paid > 0 ? v / paid * 100 : 0,
+                    color: AppColors.green,
+                  ),
+                ],
+              ),
+            ),
         ],
         const SectionTitle('মাস ধরে', count: 'যে মাসের ভাড়া · PDF নিতে চাপুন'),
-        RowsCard(
+        RowList(
           rows: [
             for (final (m, rows) in monthRows.reversed)
-              Tap(
+              LedgerRow(
+                title: mLabel(m),
+                detail: sum(rows, (r) => r.left) > 0
+                    ? 'বাকি ${tk(sum(rows, (r) => r.left))} · ${bn(rows.where((r) => r.left > 0).length)}জন'
+                    : 'সবাই শোধ',
+                value: tk(sum(rows, (r) => r.paid)),
+                trailing: const Padding(
+                  padding: EdgeInsets.only(left: 12),
+                  child: Icon(
+                    LucideIcons.fileText,
+                    size: AppIcon.s18,
+                    color: AppColors.ink3,
+                  ),
+                ),
                 onTap: () => sharePdf(
                   context,
                   'bhara-$m.pdf',
                   () => monthPdf(_pages(s, s.books), m, s.today),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Txt.b(mLabel(m)),
-                            Txt.sub(
-                              sum(rows, (r) => r.left) > 0
-                                  ? 'বাকি ${tk(sum(rows, (r) => r.left))} · ${bn(rows.where((r) => r.left > 0).length)}জন'
-                                  : 'সবাই শোধ',
-                            ),
-                          ],
-                        ),
-                      ),
-                      Txt.b(
-                        tk(sum(rows, (r) => r.paid)),
-                        color: AppColors.green,
-                      ),
-                      const SizedBox(width: 10),
-                      const Icon(
-                        LucideIcons.fileText,
-                        size: AppIcon.s16,
-                        color: AppColors.ink3,
-                      ),
-                    ],
-                  ),
                 ),
               ),
           ],
@@ -211,7 +218,7 @@ class _ReportScreenState extends State<ReportScreen> {
         AppButton(
           'সবার খতিয়ান PDF',
           icon: LucideIcons.fileText,
-          kind: ButtonKind.outline,
+          kind: ButtonKind.soft,
           onTap: s.active.isEmpty
               ? null
               : () => sharePdf(
@@ -256,7 +263,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Txt.b(b.tenant.unit, size: AppText.meta, maxLines: 1),
-                        Txt.sub(b.tenant.name, size: AppText.tiny, maxLines: 1),
+                        Txt.sub(b.tenant.name, size: AppText.meta, maxLines: 1),
                       ],
                     ),
                   ),
@@ -279,7 +286,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           height: head,
                           child: Txt.sub(
                             mShort(m),
-                            size: AppText.badge,
+                            size: AppText.meta,
                             align: TextAlign.center,
                             maxLines: 1,
                           ),
@@ -322,6 +329,84 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Rent received for each month of a year. The bar tapped shows its amount;
+/// the list of months further down has them all.
+class _MonthBars extends StatelessWidget {
+  final Map<String, double> values;
+  final List<String> months;
+  final String at;
+  final ValueChanged<String> onTap;
+
+  const _MonthBars({
+    required this.values,
+    required this.months,
+    required this.at,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const height = 120.0;
+    final top = values.values.fold<double>(0, (a, v) => v > a ? v : a);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Txt.b(tk(values[at] ?? 0), size: AppText.display),
+        Txt.sub(mLabel(at), size: AppText.label),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final m in months)
+              Expanded(
+                child: Tap(
+                  key: ValueKey('bar_$m'),
+                  label: '${mLabel(m)}, ${tk(values[m] ?? 0)}',
+                  onTap: () => onTap(m),
+                  child: ExcludeSemantics(
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: height,
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              width: 14,
+                              height: (values[m] ?? 0) > 0
+                                  ? 6 + (height - 6) * values[m]! / top
+                                  : 3,
+                              decoration: BoxDecoration(
+                                color: (values[m] ?? 0) <= 0
+                                    ? AppColors.track
+                                    : m == at
+                                    ? AppColors.green
+                                    : const Color(0xFFA39B95),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(4),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        MediaQuery.withNoTextScaling(
+                          child: Txt.sub(
+                            bn(int.parse(m.substring(5))),
+                            color: m == at ? AppColors.green : AppColors.ink3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -16,7 +16,9 @@ A Flutter app for landlords in Bangladesh to track tenants, rent and dues. The i
 - Receipts and reminders by WhatsApp or SMS, sent only when you press send
 - PDF statements for a tenant or a month, and yearly reports
 - A monthly notification on the day rent is due
+- A step-by-step start for new accounts, and a how-to page in the settings
 - Works offline and syncs across devices when back online
+- A reset that clears everything in the account and starts over
 - Sign-in with a mobile number and a 6-digit PIN
 
 ## Getting started

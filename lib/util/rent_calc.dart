@@ -260,7 +260,7 @@ class Book {
     if (amount <= 0) return 'কত টাকা নিলেন লিখুন';
     final left = row(month).left;
     if (amount > left) {
-      return '${row(month).label}: বাকি ${tk(left)}। বেশি নিলে বাকিটা «অগ্রিম যোগ» থেকে রাখুন';
+      return '${row(month).label}: বাকি ${tk(left)}। বেশি নিলে বাকিটা “অগ্রিম যোগ” থেকে রাখুন';
     }
     if (fromAdvance > amount) return 'অগ্রিম থেকে কাটা টাকা মোটের বেশি হবে না';
     if (fromAdvance > credit) return 'হাতে অগ্রিম আছে ${tk(credit)}';

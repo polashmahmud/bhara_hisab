@@ -6,6 +6,7 @@ import '../data/store.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
+import '../widgets/hero_card.dart';
 import '../widgets/parts.dart';
 import '../widgets/tenant_parts.dart';
 import 'message_sheet.dart';
@@ -46,8 +47,8 @@ class _MonthDetail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(r.label, '${b.tenant.name} · ${b.tenant.unit}'),
-        RowsCard(
-          rows: [
+        Receipt(
+          children: [
             if (r.opening && note.isNotEmpty) Fact('কোন সময়ের', note),
             if (!r.opening && r.due > 0)
               Fact(
@@ -61,13 +62,17 @@ class _MonthDetail extends StatelessWidget {
                     ? tk(c.amount)
                     : '${tk(c.amount)}\n${c.detail}',
               ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1),
+            ),
             Fact('মোট প্রাপ্য', tk(r.due), bold: true),
             Fact('আদায়', tk(r.paid)),
             Fact(
               'বাকি',
               r.left > 0 ? tk(r.left) : 'নেই',
               bold: true,
-              color: r.left > 0 ? AppColors.red : AppColors.green,
+              color: r.left > 0 ? AppColors.red : AppColors.pos,
             ),
           ],
         ),
@@ -82,45 +87,30 @@ class _MonthDetail extends StatelessWidget {
                 b.readingOf(c.id, month) == null
                     ? '${c.info.name} রিডিং দিন'
                     : '${c.info.name} রিডিং বদলান',
-                kind: ButtonKind.outline,
+                kind: ButtonKind.soft,
                 icon: LucideIcons.gauge,
                 onTap: () => openReadingSheet(context, b.id, c, month),
               ),
             ),
         if (pays.isNotEmpty) ...[
           const FieldTitle('যা দিয়েছেন'),
-          RowsCard(
+          RowList(
             rows: [
               for (final p in pays)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Txt.b(tk(p.amount)),
-                            Txt.sub(
-                              [
-                                dmy(p.date),
-                                p.via,
-                                if (p.fromAdvance > 0 && p.cash > 0)
-                                  'অগ্রিম থেকে ${tk(p.fromAdvance)}',
-                                if (p.note.isNotEmpty) p.note,
-                              ].join(' · '),
-                              height: 1.35,
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconTap(
-                        LucideIcons.trash2,
-                        label: 'আদায় মুছুন',
-                        color: AppColors.ink3,
-                        onTap: () => _delete(context, p),
-                      ),
-                    ],
+                LedgerRow(
+                  title: tk(p.amount),
+                  detail: [
+                    dmy(p.date),
+                    p.via,
+                    if (p.fromAdvance > 0 && p.cash > 0)
+                      'অগ্রিম থেকে ${tk(p.fromAdvance)}',
+                    if (p.note.isNotEmpty) p.note,
+                  ].join(' · '),
+                  trailing: IconTap(
+                    LucideIcons.trash2,
+                    label: 'আদায় মুছুন',
+                    color: AppColors.ink3,
+                    onTap: () => _delete(context, p),
                   ),
                 ),
             ],
@@ -142,7 +132,7 @@ class _MonthDetail extends StatelessWidget {
           AppButton(
             r.paid > 0 ? 'রসিদ পাঠান' : 'বিল পাঠান',
             icon: LucideIcons.send,
-            kind: ButtonKind.outline,
+            kind: ButtonKind.soft,
             onTap: () => openMessageSheet(context, b.id, month),
           ),
       ],

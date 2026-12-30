@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../data/api.dart';
@@ -8,6 +7,7 @@ import '../data/session.dart';
 import '../data/store.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
+import '../widgets/code_field.dart';
 import '../widgets/parts.dart';
 
 final _phonePattern = RegExp(r'^(?:\+?88)?01[3-9]\d{8}$');
@@ -104,7 +104,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: AppMark(size: 60),
               ),
               const SizedBox(height: 20),
-              const Txt.b('ভাড়া হিসাব', size: AppText.pageTitle),
+              const Txt.b('ভাড়া হিসাব', size: AppText.pageTitle, height: 1.25),
               const SizedBox(height: 4),
               Txt(
                 expired
@@ -117,41 +117,59 @@ class _AuthScreenState extends State<AuthScreen> {
                 height: 1.4,
               ),
               const SizedBox(height: 28),
-              _Input(
-                key: const ValueKey('phone'),
-                controller: _phone,
-                icon: LucideIcons.smartphone,
-                label: 'মোবাইল নম্বর',
-                hint: '০১৭১২৩৪৫৬৭৮',
-                enabled: !expired,
-                autofill: AutofillHints.telephoneNumber,
+              const Txt.sub(
+                'মোবাইল নম্বর',
+                size: AppText.label,
+                color: AppColors.ink2,
               ),
-              const SizedBox(height: 12),
-              _Input(
+              const SizedBox(height: 6),
+              SoftBox(
+                child: TextField(
+                  key: const ValueKey('phone'),
+                  controller: _phone,
+                  enabled: !expired,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp('[0-9০-৯+ -]')),
+                    LengthLimitingTextInputFormatter(17),
+                  ],
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  textInputAction: TextInputAction.next,
+                  style: TextStyle(
+                    fontSize: AppText.section,
+                    color: expired ? AppColors.ink3 : AppColors.ink,
+                  ),
+                  decoration: bareInput('০১৭১২৩৪৫৬৭৮').copyWith(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 15,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              CodeField(
+                _new ? 'নতুন পিন (৬ সংখ্যা)' : 'পিন',
+                _pin,
                 key: const ValueKey('pin'),
-                controller: _pin,
-                icon: LucideIcons.lockKeyhole,
-                label: _new ? 'নতুন পিন (৬ সংখ্যা)' : 'পিন',
-                pin: true,
                 autofill: _new
                     ? AutofillHints.newPassword
                     : AutofillHints.password,
                 onDone: _new ? null : _submit,
               ),
               if (_new) ...[
-                const SizedBox(height: 12),
-                _Input(
+                const SizedBox(height: 16),
+                CodeField(
+                  'পিনটি আবার লিখুন',
+                  _again,
                   key: const ValueKey('pin_again'),
-                  controller: _again,
-                  icon: LucideIcons.lockKeyhole,
-                  label: 'পিনটি আবার লিখুন',
-                  pin: true,
                   onDone: _submit,
                 ),
                 const SizedBox(height: 10),
                 const Txt.sub(
                   'পিনটি মনে রাখুন। এসএমএসে পিন ফেরত পাওয়ার ব্যবস্থা নেই।',
-                  size: AppText.meta2,
+                  size: AppText.label,
+                  height: 1.4,
                 ),
               ],
               if (_error != null) ...[
@@ -188,78 +206,4 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
-}
-
-class _Input extends StatelessWidget {
-  final TextEditingController controller;
-  final IconData icon;
-  final String label;
-  final String? hint;
-  final bool pin;
-  final bool enabled;
-  final String? autofill;
-  final VoidCallback? onDone;
-
-  const _Input({
-    super.key,
-    required this.controller,
-    required this.icon,
-    required this.label,
-    this.hint,
-    this.pin = false,
-    this.enabled = true,
-    this.autofill,
-    this.onDone,
-  });
-
-  @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    enabled: enabled,
-    obscureText: pin,
-    keyboardType: pin ? TextInputType.number : TextInputType.phone,
-    inputFormatters: [
-      FilteringTextInputFormatter.allow(
-        RegExp(pin ? '[0-9০-৯]' : '[0-9০-৯+ -]'),
-      ),
-      LengthLimitingTextInputFormatter(pin ? 6 : 17),
-    ],
-    autofillHints: autofill == null ? null : [autofill!],
-    textInputAction: onDone == null
-        ? TextInputAction.next
-        : TextInputAction.done,
-    onSubmitted: onDone == null ? null : (_) => onDone!(),
-    style: TextStyle(
-      fontSize: AppText.title,
-      fontWeight: FontWeight.w700,
-      letterSpacing: pin ? 6 : 0.5,
-      color: enabled ? AppColors.ink : AppColors.ink3,
-    ),
-    decoration: InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(
-        fontSize: AppText.body,
-        fontWeight: FontWeight.w400,
-        letterSpacing: 0,
-        color: AppColors.ink3,
-      ),
-      hintText: hint,
-      hintStyle: const TextStyle(
-        fontWeight: FontWeight.w400,
-        color: AppColors.ink4,
-      ),
-      prefixIcon: Icon(icon, size: AppIcon.s20, color: AppColors.ink3),
-      filled: true,
-      fillColor: AppColors.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      enabledBorder: _border(AppColors.line),
-      disabledBorder: _border(AppColors.line),
-      focusedBorder: _border(AppColors.green),
-    ),
-  );
-
-  static OutlineInputBorder _border(Color c) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadius.tile),
-    borderSide: BorderSide(color: c, width: c == AppColors.green ? 1.5 : 1),
-  );
 }

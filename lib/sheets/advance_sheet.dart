@@ -82,16 +82,12 @@ class _AdvanceFormState extends State<_AdvanceForm> {
         widget.refund ? 'অগ্রিম ফেরত' : 'অগ্রিম যোগ',
         '${widget.book.tenant.name} · হাতে আছে ${tk(widget.book.credit)}',
       ),
-      RowsCard(
+      RowList(
         rows: [
-          FieldRow(
+          AmountField(
             'কত টাকা',
             _amount,
             key: const ValueKey('advance_amount'),
-            number: true,
-            bold: true,
-            hint: '০',
-            suffix: 'টাকা',
           ),
           DateRow(
             'তারিখ',

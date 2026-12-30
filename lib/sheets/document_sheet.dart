@@ -129,12 +129,12 @@ class _DocumentFormState extends State<_DocumentForm> {
       const SizedBox(height: 12),
       if (_bytes case final bytes?)
         ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.rLg),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           child: _pdf
               ? const SizedBox(
                   height: 96,
                   child: ColoredBox(
-                    color: AppColors.sage,
+                    color: AppColors.posSoft,
                     child: Icon(
                       LucideIcons.fileCheck,
                       size: 40,
@@ -156,13 +156,17 @@ class _DocumentFormState extends State<_DocumentForm> {
             Expanded(
               child: Tap(
                 onTap: onTap,
-                child: AppCard(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.soft,
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
+                  ),
                   child: Column(
                     children: [
-                      Icon(icon, size: AppIcon.s20, color: AppColors.green),
+                      Icon(icon, size: AppIcon.s20, color: AppColors.ink2),
                       const SizedBox(height: 4),
-                      Txt(text, size: AppText.meta2, maxLines: 1),
+                      Txt(text, size: AppText.label, maxLines: 1),
                     ],
                   ),
                 ),
@@ -172,7 +176,7 @@ class _DocumentFormState extends State<_DocumentForm> {
         ],
       ),
       const SizedBox(height: 12),
-      RowsCard(
+      RowList(
         rows: [
           FieldRow('নাম', _name, hint: _type),
           DateRow(

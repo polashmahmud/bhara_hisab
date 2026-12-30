@@ -99,7 +99,7 @@ class _ReadingFormState extends State<_ReadingForm> {
           '${c.name} রিডিং',
           '${mLabel(widget.month)} · ${chargePrice(c)}',
         ),
-        RowsCard(
+        RowList(
           rows: [
             FieldRow(
               'আগের রিডিং',
@@ -114,7 +114,6 @@ class _ReadingFormState extends State<_ReadingForm> {
               _current,
               key: const ValueKey('reading_current'),
               number: true,
-              bold: true,
               hint: '০',
               onChanged: (_) => setState(() {}),
             ),

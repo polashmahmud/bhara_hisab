@@ -152,7 +152,7 @@ class _ChargeFormState extends State<_ChargeForm> {
     children: [
       SheetHead(
         _template
-            ? (_isNew ? 'নতুন টেমপ্লেট' : 'টেমপ্লেট এডিট')
+            ? (_isNew ? 'নতুন চার্জ টেমপ্লেট' : 'টেমপ্লেট এডিট')
             : (_isNew ? 'নতুন চার্জ' : 'চার্জ এডিট'),
         _template
             ? 'একবার লিখে রাখলে নতুন ভাড়াটিয়ার সময় শুধু টিক দিলেই হবে।'
@@ -177,7 +177,7 @@ class _ChargeFormState extends State<_ChargeForm> {
         ),
         const SizedBox(height: 10),
       ],
-      RowsCard(
+      RowList(
         rows: [
           FieldRow(
             'নাম',
@@ -186,23 +186,11 @@ class _ChargeFormState extends State<_ChargeForm> {
             hint: 'যেমন: পানি',
           ),
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                AppChip(
-                  'মাসে নির্দিষ্ট টাকা',
-                  on: !_metered,
-                  onTap: () => setState(() => _metered = false),
-                ),
-                AppChip(
-                  'মিটার দেখে',
-                  key: const ValueKey('charge_metered'),
-                  on: _metered,
-                  onTap: () => setState(() => _metered = true),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Segmented(
+              options: const [(false, 'মাসে নির্দিষ্ট'), (true, 'মিটার দেখে')],
+              value: _metered,
+              onChanged: (v) => setState(() => _metered = v),
             ),
           ),
           FieldRow(
@@ -210,7 +198,6 @@ class _ChargeFormState extends State<_ChargeForm> {
             _price,
             key: const ValueKey('charge_price'),
             number: true,
-            bold: true,
             hint: '০',
             suffix: 'টাকা',
           ),
@@ -223,9 +210,18 @@ class _ChargeFormState extends State<_ChargeForm> {
             ),
         ],
       ),
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Txt.sub(
+          _metered
+              ? 'প্রতি মাসে মিটারের রিডিং লিখবেন, বিল নিজে হিসাব হবে। যেমন: ৫০ ইউনিট × ৳ ১০ = ৳ ৫০০।'
+              : 'প্রতি মাসের ভাড়ার সাথে এই একই টাকা যোগ হবে।',
+          height: 1.4,
+        ),
+      ),
       if (!_isNew && !_template)
         const Padding(
-          padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+          padding: EdgeInsets.only(top: 8),
           child: Txt.sub(
             'দাম বদলালে আগের মাসের হিসাবও বদলাবে। সামনে থেকে নতুন দাম চাইলে নতুন চার্জ যোগ করুন।',
             height: 1.4,

@@ -71,44 +71,29 @@ class _BulkFormState extends State<_BulkForm> {
           'যারা পুরো টাকা দিয়েছেন তাঁদের বেছে রাখুন। আগের বকেয়াও শোধ হবে।',
         ),
         if (_owing.isEmpty)
-          const EmptyCard('কারও কিছু বাকি নেই')
+          const EmptyLine('কারও কিছু বাকি নেই')
         else ...[
-          RowsCard(
+          RowList(
             rows: [
               for (final b in _owing)
-                Tap(
+                LedgerRow(
                   key: ValueKey('bulk_${b.id}'),
+                  leading: Icon(
+                    _on.contains(b.id)
+                        ? LucideIcons.squareCheckBig
+                        : LucideIcons.square,
+                    size: AppIcon.s24,
+                    color: _on.contains(b.id)
+                        ? AppColors.green
+                        : AppColors.ink3,
+                  ),
+                  title: b.tenant.name,
+                  detail:
+                      '${b.tenant.unit} · ${b.owed(_cur).map((r) => r.opening ? 'আগের' : mShort(r.month)).join(', ')}',
+                  value: tk(b.due(_cur)),
+                  valueColor: AppColors.red,
                   onTap: () => setState(
                     () => _on.contains(b.id) ? _on.remove(b.id) : _on.add(b.id),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _on.contains(b.id)
-                              ? LucideIcons.squareCheckBig
-                              : LucideIcons.square,
-                          size: AppIcon.s20,
-                          color: AppColors.green,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Txt.b(b.tenant.name, maxLines: 1),
-                              Txt.sub(
-                                '${b.tenant.unit} · ${b.owed(_cur).map((r) => r.opening ? 'আগের' : mShort(r.month)).join(', ')}',
-                                maxLines: 1,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Txt.b(tk(b.due(_cur)), color: AppColors.red),
-                      ],
-                    ),
                   ),
                 ),
             ],

@@ -71,11 +71,11 @@ String num1(num v) {
   return bn(r == r.roundToDouble() ? r.toInt() : r.toStringAsFixed(1));
 }
 
-/// [v] as text for an input: no trailing zeros, at most [decimals].
+/// [v] as Bangla text for an input: no trailing zeros, at most [decimals].
 String editNum(num? v, {int decimals = 3}) {
   if (v == null) return '';
-  if (v == v.roundToDouble()) return v.toInt().toString();
-  return v.toStringAsFixed(decimals).replaceFirst(RegExp(r'\.?0+$'), '');
+  if (v == v.roundToDouble()) return bn(v.toInt());
+  return bn(v.toStringAsFixed(decimals).replaceFirst(RegExp(r'\.?0+$'), ''));
 }
 
 /// `৳ ১,২৩৪` — paisa only when there is some.

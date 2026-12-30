@@ -72,16 +72,12 @@ class _RentChangeFormState extends State<_RentChangeForm> {
         'ভাড়া বদলান',
         'এখন ${tk(widget.book.rentFor(monthOf(_store.today)))}। আগের মাসগুলো আগের ভাড়াতেই থাকবে।',
       ),
-      RowsCard(
+      RowList(
         rows: [
-          FieldRow(
+          AmountField(
             'নতুন ভাড়া',
             _amount,
             key: const ValueKey('change_amount'),
-            number: true,
-            bold: true,
-            hint: '০',
-            suffix: 'টাকা',
           ),
           MonthRow(
             '${mLabel(_month)} থেকে',

@@ -80,7 +80,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
                         const SizedBox(height: 16),
                         AppButton(
                           'আবার চেষ্টা করুন',
-                          kind: ButtonKind.outline,
+                          kind: ButtonKind.soft,
                           onTap: () => setState(() => _file = _load()),
                         ),
                       ],

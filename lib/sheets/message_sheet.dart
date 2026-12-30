@@ -59,13 +59,13 @@ class _MessageFormState extends State<_MessageForm> {
               ? '${widget.tenant.name}-এর মোবাইল নম্বর লেখা নেই। কপি করে পাঠান।'
               : '${widget.tenant.name} · ${bn(phone)}',
         ),
-        AppCard(
-          padding: const EdgeInsets.all(16),
+        SoftBox(
           child: TextField(
             controller: _text,
             maxLines: null,
             style: const TextStyle(fontSize: AppText.body, height: 1.5),
-            decoration: bareInput(null),
+            decoration: bareInput(null)
+                .copyWith(contentPadding: const EdgeInsets.all(16)),
           ),
         ),
         const SizedBox(height: 16),
@@ -79,7 +79,7 @@ class _MessageFormState extends State<_MessageForm> {
           AppButton(
             'এসএমএসে পাঠান',
             icon: LucideIcons.send,
-            kind: ButtonKind.outline,
+            kind: ButtonKind.soft,
             onTap: () => sendSms(context, phone, _text.text),
           ),
           const SizedBox(height: 8),
@@ -87,7 +87,7 @@ class _MessageFormState extends State<_MessageForm> {
         AppButton(
           'কপি করুন',
           icon: LucideIcons.copy,
-          kind: ButtonKind.outline,
+          kind: ButtonKind.soft,
           onTap: () => copyText(context, _text.text, 'কপি হয়েছে'),
         ),
       ],

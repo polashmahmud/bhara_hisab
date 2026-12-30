@@ -85,7 +85,7 @@ class _MoveOutFormState extends State<_MoveOutForm> {
           'চলে গেছেন',
           '${_b.tenant.name}-এর নামে আর ভাড়া উঠবে না। আগের হিসাব থেকে যাবে।',
         ),
-        RowsCard(
+        RowList(
           rows: [
             DateRow(
               'কবে গেছেন',
@@ -115,9 +115,9 @@ class _MoveOutFormState extends State<_MoveOutForm> {
         ),
         if (due > 0 && _b.credit > 0)
           const Padding(
-            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+            padding: EdgeInsets.only(top: 8),
             child: Txt.sub(
-              'বকেয়া অগ্রিম থেকে কাটতে চাইলে আগে «ভাড়া আদায়» থেকে কেটে নিন।',
+              'বকেয়া অগ্রিম থেকে কাটতে চাইলে আগে “ভাড়া আদায়” থেকে কেটে নিন।',
               height: 1.4,
             ),
           ),

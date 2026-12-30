@@ -61,13 +61,16 @@ class _HomeShellState extends State<HomeShell> {
           children: [for (final t in _tabs) t.$3],
         ),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.line)),
-        ),
-        child: SafeArea(
-          top: false,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: AppColors.raised,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            boxShadow: AppColors.shadow,
+          ),
           child: Row(
             children: [
               for (final (i, t) in _tabs.indexed)
@@ -77,8 +80,13 @@ class _HomeShellState extends State<HomeShell> {
                     child: Tap(
                       key: ValueKey('tab_$i'),
                       onTap: () => setState(() => _tab = i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
+                      child: AnimatedContainer(
+                        duration: motion(context, tapDuration),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: i == _tab ? AppColors.greenSoft : null,
+                          borderRadius: BorderRadius.circular(22),
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -92,10 +100,8 @@ class _HomeShellState extends State<HomeShell> {
                             const SizedBox(height: 3),
                             Txt(
                               t.$2,
-                              size: AppText.tiny2,
-                              weight: i == _tab
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
+                              size: AppText.meta,
+                              maxLines: 1,
                               color: i == _tab
                                   ? AppColors.green
                                   : AppColors.ink3,
@@ -114,20 +120,30 @@ class _HomeShellState extends State<HomeShell> {
   );
 }
 
-/// A tab's own heading.
+/// A tab's own heading, with its one tool.
 class TabTitle extends StatelessWidget {
   final String title;
   final String detail;
+  final Widget? action;
 
-  const TabTitle(this.title, this.detail, {super.key});
+  const TabTitle(this.title, this.detail, {super.key, this.action});
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Txt.b(title, size: AppText.pageTitle, height: 1.25),
-      const SizedBox(height: 4),
-      Txt(detail, size: AppText.body2, color: AppColors.ink2, height: 1.4),
-    ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Txt.b(title, size: AppText.pageTitle, height: 1.25),
+              Txt(detail, color: AppColors.ink2, height: 1.4),
+            ],
+          ),
+        ),
+        if (action != null) ...[const SizedBox(width: 12), action!],
+      ],
+    ),
   );
 }

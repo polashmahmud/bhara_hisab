@@ -29,16 +29,25 @@ class _PropertyFormState extends State<_PropertyForm> {
   late final _address = TextEditingController(text: _old?.address);
   late final List<String> _units = [...?_old?.units];
   final _unit = TextEditingController();
-  final _from = TextEditingController(text: '1');
-  final _floors = TextEditingController(text: '4');
-  final _perFloor = TextEditingController(text: '2');
+  int _from = 1;
+  int _floors = 4;
+  int _perFloor = 2;
+
+  /// The flats that came from the floors above, not typed one by one.
+  List<String> _made = [];
   bool _letters = true;
   late bool _making = _old == null;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    if (_old == null) _remake();
+  }
+
+  @override
   void dispose() {
-    for (final c in [_name, _address, _unit, _from, _floors, _perFloor]) {
+    for (final c in [_name, _address, _unit]) {
       c.dispose();
     }
     super.dispose();
@@ -52,19 +61,28 @@ class _PropertyFormState extends State<_PropertyForm> {
     }
   });
 
+  List<String> _fromFloors() =>
+      makeUnits(_from, _floors, _perFloor, _letters).map(bn).toList();
+
+  /// Applies a change to the floors. A new building's list follows at once;
+  /// an old one's only grows, when asked.
+  void _count(VoidCallback change) => setState(() {
+    change();
+    if (_old == null) _remake();
+  });
+
+  void _remake() {
+    _units.removeWhere(_made.contains);
+    final kept = _units.map(unitKey).toSet();
+    _made = [
+      for (final u in _fromFloors())
+        if (!kept.contains(unitKey(u))) u,
+    ];
+    _units.insertAll(0, _made);
+  }
+
   void _make() {
-    int n(TextEditingController c) => parseNum(c.text)?.toInt() ?? 0;
-    final floors = n(_floors);
-    final per = n(_perFloor);
-    if (floors < 1 || floors > 50 || per < 1 || per > 20) {
-      setState(
-        () =>
-            _error = 'তলা ১ থেকে ৫০, প্রতি তলায় ফ্ল্যাট ১ থেকে ২০টি হতে পারে',
-      );
-      return;
-    }
-    _error = null;
-    _add(makeUnits(n(_from), floors, per, _letters).map(bn));
+    _add(_fromFloors());
     setState(() => _making = false);
   }
 
@@ -115,34 +133,46 @@ class _PropertyFormState extends State<_PropertyForm> {
     children: [
       SheetHead(
         _old == null ? 'নতুন ভবন' : 'ভবন এডিট',
-        'ফ্ল্যাটের তালিকা দিলে কোনটা খালি আছে এক নজরে দেখা যাবে।',
+        _old == null
+            ? 'কয় তলা বললেই ফ্ল্যাটের তালিকা তৈরি হবে।'
+            : 'ফ্ল্যাটের তালিকা থেকে কোনটা খালি এক নজরে দেখা যায়।',
       ),
-      RowsCard(
+      RowList(
         rows: [
           FieldRow(
             'নাম',
             _name,
             key: const ValueKey('p_name'),
             hint: 'যেমন: নিজ বাড়ি',
-            bold: true,
           ),
           FieldRow('ঠিকানা', _address, hint: 'ঐচ্ছিক'),
         ],
       ),
       FieldTitle('ফ্ল্যাট', hint: '${bn(_units.length)}টি'),
       if (_making) ...[
-        RowsCard(
+        RowList(
           rows: [
-            FieldRow(
-              'কত তলা',
+            CountRow(
+              'কয় তলায় ফ্ল্যাট আছে',
               _floors,
-              key: const ValueKey('p_floors'),
-              number: true,
+              max: 50,
+              onChanged: (v) => _count(() => _floors = v),
             ),
-            FieldRow('প্রতি তলায়', _perFloor, number: true, suffix: 'টি'),
-            FieldRow('শুরু কোন তলা', _from, number: true),
+            CountRow(
+              'প্রতি তলায় কয়টি',
+              _perFloor,
+              max: 20,
+              onChanged: (v) => _count(() => _perFloor = v),
+            ),
+            CountRow(
+              'কোন তলা থেকে শুরু',
+              _from,
+              min: 0,
+              max: 50,
+              onChanged: (v) => _count(() => _from = v),
+            ),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -150,27 +180,29 @@ class _PropertyFormState extends State<_PropertyForm> {
                   AppChip(
                     '১A, ১B, ২A',
                     on: _letters,
-                    onTap: () => setState(() => _letters = true),
+                    onTap: () => _count(() => _letters = true),
                   ),
                   AppChip(
                     '১০১, ১০২, ২০১',
                     on: !_letters,
-                    onTap: () => setState(() => _letters = false),
+                    onTap: () => _count(() => _letters = false),
                   ),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        AppButton(
-          'তালিকা বানান',
-          key: const ValueKey('p_make'),
-          kind: ButtonKind.outline,
-          icon: LucideIcons.wandSparkles,
-          onTap: _make,
-        ),
-        const SizedBox(height: 8),
+        if (_old != null) ...[
+          const SizedBox(height: 8),
+          AppButton(
+            'তালিকায় যোগ করুন',
+            key: const ValueKey('p_make'),
+            kind: ButtonKind.soft,
+            icon: LucideIcons.wandSparkles,
+            onTap: _make,
+          ),
+        ],
+        const SizedBox(height: 12),
       ] else
         Align(
           alignment: Alignment.centerLeft,
@@ -180,28 +212,38 @@ class _PropertyFormState extends State<_PropertyForm> {
           ),
         ),
       if (_units.isNotEmpty) ...[
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Txt.sub('কোনোটি না থাকলে চাপ দিয়ে বাদ দিন।'),
+        ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final u in _units)
-              AppChip('$u  ✕', onTap: () => setState(() => _units.remove(u))),
+              AppChip(
+                u,
+                after: LucideIcons.x,
+                onTap: () => setState(() => _units.remove(u)),
+              ),
           ],
         ),
         const SizedBox(height: 8),
       ],
-      AppCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: FieldRow(
-                'একটি যোগ',
-                _unit,
-                key: const ValueKey('p_unit'),
-                hint: 'যেমন: ছাদ',
-              ),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: FieldRow(
+              'আরও একটি',
+              _unit,
+              key: const ValueKey('p_unit'),
+              hint: 'যেমন: ছাদ',
             ),
-            IconTap(
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: IconTap(
               LucideIcons.plus,
               label: 'ফ্ল্যাট যোগ করুন',
               color: AppColors.green,
@@ -210,8 +252,8 @@ class _PropertyFormState extends State<_PropertyForm> {
                 _unit.clear();
               },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       FormError(_error),
       AppButton('রাখুন', key: const ValueKey('p_save'), onTap: _save),

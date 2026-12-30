@@ -16,6 +16,7 @@ import 'data/session.dart';
 import 'data/store.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/setup_screen.dart';
 import 'services/reminder.dart';
 import 'theme.dart';
 
@@ -60,7 +61,7 @@ class BharaApp extends StatelessWidget {
   );
 }
 
-/// Sign-in, or the app. When a sign-in ends by itself, pages left open over
+/// Sign-in, the first steps, or the app. When a sign-in ends by itself, pages left open over
 /// the tabs are closed so the sign-in page is what shows.
 class _Gate extends StatefulWidget {
   const _Gate();
@@ -81,6 +82,12 @@ class _GateState extends State<_Gate> {
       });
     }
     _wasIn = signedIn;
-    return signedIn ? const HomeShell() : const AuthScreen();
+    final stage = context.select<Store, Stage>((s) => s.stage);
+    if (!signedIn) return const AuthScreen();
+    return switch (stage) {
+      Stage.loading => const LoadingScreen(),
+      Stage.setup => const SetupScreen(),
+      Stage.ready => const HomeShell(),
+    };
   }
 }

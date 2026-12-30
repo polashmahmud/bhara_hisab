@@ -16,7 +16,12 @@ const payVias = ['ক্যাশ', 'বিকাশ', 'নগদ', 'রকে�
 const viaAdvance = 'অগ্রিম থেকে';
 
 (String, IconData, Color bg, Color fg) statusLook(RowStatus s) => switch (s) {
-  RowStatus.paid => ('শোধ', LucideIcons.check, AppColors.sage, AppColors.green),
+  RowStatus.paid => (
+    'শোধ',
+    LucideIcons.check,
+    AppColors.posSoft,
+    AppColors.green,
+  ),
   RowStatus.part => (
     'আংশিক',
     LucideIcons.circleDot,
@@ -32,10 +37,10 @@ const viaAdvance = 'অগ্রিম থেকে';
   RowStatus.advance => (
     'অগ্রিম',
     LucideIcons.arrowUpRight,
-    AppColors.tealSoft,
-    AppColors.teal,
+    AppColors.infoSoft,
+    AppColors.info,
   ),
-  RowStatus.none => ('নেই', LucideIcons.minus, AppColors.cream, AppColors.ink2),
+  RowStatus.none => ('নেই', LucideIcons.minus, AppColors.soft, AppColors.ink2),
 };
 
 class StatusPill extends StatelessWidget {
@@ -57,7 +62,7 @@ IconData chargeIcon(ChargeInfo c) => switch (c.name) {
   final n when n.contains('পার্কিং') => LucideIcons.car,
   final n when n.contains('লিফট') => LucideIcons.arrowUpDown,
   final n when n.contains('সার্ভিস') => LucideIcons.sparkles,
-  _ => LucideIcons.receipt,
+  _ => LucideIcons.receiptText,
 };
 
 String chargePrice(ChargeInfo c) =>
@@ -105,7 +110,7 @@ class _TenantAvatarState extends State<TenantAvatar> {
   Widget build(BuildContext context) => FutureBuilder<File>(
     future: _photo,
     builder: (context, snap) => ClipRRect(
-      borderRadius: BorderRadius.circular(widget.size * 0.36),
+      borderRadius: BorderRadius.circular(widget.size),
       child: snap.data != null && _photo != null
           ? Image.file(
               snap.data!,
@@ -120,16 +125,27 @@ class _TenantAvatarState extends State<TenantAvatar> {
     ),
   );
 
+  /// Each person keeps one quiet colour wherever they show up.
+  static const _tints = [
+    Color(0xFFE4DCD5),
+    Color(0xFFD9E3DC),
+    Color(0xFFD8E1E8),
+    Color(0xFFEBDDD2),
+    Color(0xFFE3DDE8),
+    Color(0xFFE9E3CC),
+  ];
+
   Widget _letter() => SizedBox.square(
     dimension: widget.size,
     child: ColoredBox(
-      color: AppColors.sage,
+      color:
+          _tints[widget.tenant.id.codeUnits.fold(0, (a, c) => a + c) %
+              _tints.length],
       child: Center(
         child: MediaQuery.withNoTextScaling(
           child: Txt.b(
             widget.tenant.name.trim().characters.take(1).string,
-            size: widget.size * 0.45,
-            color: AppColors.green,
+            size: widget.size * 0.42,
           ),
         ),
       ),
@@ -149,7 +165,7 @@ class Figure extends StatelessWidget {
     this.value, {
     super.key,
     this.color = AppColors.ink,
-    this.size = AppText.numeral,
+    this.size = AppText.section,
   });
 
   @override
@@ -183,11 +199,11 @@ class Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+    padding: const EdgeInsets.symmetric(vertical: 9),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(flex: 2, child: Txt.sub(label, size: AppText.label)),
+        Expanded(flex: 2, child: Txt(label, color: AppColors.ink2)),
         const SizedBox(width: 12),
         Expanded(
           flex: 3,
@@ -203,6 +219,102 @@ class Fact extends StatelessWidget {
   );
 }
 
+/// A thing or a person, and what it comes to.
+class LedgerRow extends StatelessWidget {
+  final Widget? leading;
+  final String title;
+  final String detail;
+  final String? value;
+  final Color valueColor;
+
+  /// Under the value: which way it goes, or how it stands.
+  final String? valueDetail;
+  final Widget? trailing;
+  final Color color;
+  final VoidCallback? onTap;
+
+  const LedgerRow({
+    super.key,
+    this.leading,
+    required this.title,
+    this.detail = '',
+    this.value,
+    this.valueColor = AppColors.ink,
+    this.valueDetail,
+    this.trailing,
+    this.color = AppColors.ink,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Txt(title, size: AppText.bodyLg, color: color, maxLines: 2),
+                if (detail.isNotEmpty)
+                  Txt.sub(
+                    detail,
+                    size: AppText.label,
+                    maxLines: 2,
+                    height: 1.35,
+                  ),
+              ],
+            ),
+          ),
+          if (value != null) ...[
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Txt.b(
+                      value!,
+                      size: AppText.bodyLg,
+                      color: valueColor,
+                    ),
+                  ),
+                  if (valueDetail != null)
+                    Txt.sub(
+                      valueDetail!,
+                      size: AppText.label,
+                      align: TextAlign.right,
+                      maxLines: 2,
+                    ),
+                ],
+              ),
+            ),
+          ],
+          ?trailing,
+        ],
+      ),
+    );
+    return onTap == null ? row : Tap(onTap: onTap, child: row);
+  }
+}
+
+/// Points on, at the end of a row that opens something.
+const rowArrow = Padding(
+  padding: EdgeInsets.only(left: 8),
+  child: Icon(
+    LucideIcons.chevronRight,
+    size: AppIcon.s18,
+    color: AppColors.ink3,
+  ),
+);
+
 /// ‹ month › in a row, either side dead at its end.
 class MonthRow extends StatelessWidget {
   final String text;
@@ -212,14 +324,140 @@ class MonthRow extends StatelessWidget {
   const MonthRow(this.text, {super.key, this.onBack, this.onNext});
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      IconTap(LucideIcons.chevronLeft, label: 'আগেরটি', onTap: onBack),
-      Expanded(
-        child: Txt.b(text, size: AppText.bodyLg, align: TextAlign.center),
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(vertical: 7),
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: AppColors.soft,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+    ),
+    child: Row(
+      children: [
+        IconTap(LucideIcons.chevronLeft, label: 'আগেরটি', onTap: onBack),
+        Expanded(
+          child: Txt(text, size: AppText.bodyLg, align: TextAlign.center),
+        ),
+        IconTap(LucideIcons.chevronRight, label: 'পরেরটি', onTap: onNext),
+      ],
+    ),
+  );
+}
+
+/// A small whole number, changed with − and +.
+class CountRow extends StatelessWidget {
+  final String label;
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  const CountRow(
+    this.label,
+    this.value, {
+    super.key,
+    this.min = 1,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      children: [
+        Expanded(child: Txt(label, size: AppText.bodyLg)),
+        IconTap(
+          LucideIcons.minus,
+          label: '$label কমান',
+          color: AppColors.green,
+          onTap: value <= min ? null : () => onChanged(value - 1),
+        ),
+        SizedBox(
+          width: 40,
+          child: Txt.b(
+            bn(value),
+            size: AppText.section,
+            align: TextAlign.center,
+          ),
+        ),
+        IconTap(
+          LucideIcons.plus,
+          label: '$label বাড়ান',
+          color: AppColors.green,
+          onTap: value >= max ? null : () => onChanged(value + 1),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Optional fields folded under one line until they are wanted.
+class FoldCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool open;
+  final VoidCallback onTap;
+  final List<Widget> rows;
+
+  const FoldCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.open,
+    required this.onTap,
+    required this.rows,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            expanded: open,
+            child: Tap(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(icon, size: AppIcon.s18, color: AppColors.ink2),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Txt(title, size: AppText.bodyLg),
+                          Txt.sub(detail, size: AppText.label, height: 1.35),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                      size: AppIcon.s18,
+                      color: AppColors.ink3,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              child: RowList(rows: rows),
+            ),
+        ],
       ),
-      IconTap(LucideIcons.chevronRight, label: 'পরেরটি', onTap: onNext),
-    ],
+    ),
   );
 }
 
@@ -231,13 +469,13 @@ class SheetHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.only(bottom: 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Txt.b(title, size: AppText.display),
         const SizedBox(height: 4),
-        Txt.sub(detail, size: AppText.label, height: 1.4),
+        Txt(detail, color: AppColors.ink2, height: 1.4),
       ],
     ),
   );
@@ -253,7 +491,7 @@ class FormError extends StatelessWidget {
   Widget build(BuildContext context) => text == null
       ? const SizedBox(height: 20)
       : Padding(
-          padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Semantics(
             liveRegion: true,
             child: Txt(text!, color: AppColors.red),
@@ -278,45 +516,38 @@ class SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+    padding: const EdgeInsets.symmetric(vertical: 8),
     child: Row(
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Txt(title),
-              if (detail != null) Txt.sub(detail!, height: 1.35),
+              Txt(title, size: AppText.bodyLg),
+              if (detail != null)
+                Txt.sub(detail!, size: AppText.label, height: 1.35),
             ],
           ),
         ),
         Semantics(
           label: title,
-          child: Switch(
-            value: on,
-            activeTrackColor: AppColors.green,
-            onChanged: onChanged,
-          ),
+          child: Switch(value: on, onChanged: onChanged),
         ),
       ],
     ),
   );
 }
 
-class EmptyCard extends StatelessWidget {
+/// One quiet line where a list would be.
+class EmptyLine extends StatelessWidget {
   final String text;
 
-  const EmptyCard(this.text, {super.key});
+  const EmptyLine(this.text, {super.key});
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.all(20),
-    child: Txt.sub(
-      text,
-      size: AppText.label,
-      align: TextAlign.center,
-      height: 1.45,
-    ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Txt(text, color: AppColors.ink2, height: 1.45),
   );
 }
 

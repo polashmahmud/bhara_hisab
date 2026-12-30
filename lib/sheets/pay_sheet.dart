@@ -155,7 +155,7 @@ class _PayFormState extends State<_PayForm> {
           '${_b.tenant.name} · ${flatOf(_store, _b.tenant)}',
         ),
         if (!_all)
-          RowsCard(
+          RowList(
             rows: [
               MonthRow(
                 early ? '${r.label} (আগাম)' : r.label,
@@ -163,15 +163,14 @@ class _PayFormState extends State<_PayForm> {
                 onNext: next == null ? null : () => _go(next),
               ),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   children: [
                     Expanded(
                       child: Figure(
                         'বাকি',
                         tk(r.left),
-                        size: AppText.display,
-                        color: r.left > 0 ? AppColors.red : AppColors.green,
+                        color: r.left > 0 ? AppColors.red : AppColors.pos,
                       ),
                     ),
                     Expanded(child: Figure('মোট প্রাপ্য', tk(r.due))),
@@ -182,32 +181,24 @@ class _PayFormState extends State<_PayForm> {
             ],
           ),
         if (_owed.length > 1) ...[
-          const SizedBox(height: 8),
-          AppCard(
-            child: SwitchRow(
-              'সব বাকি একসাথে · ${tk(_b.due(cur))}',
-              key: const ValueKey('pay_all'),
-              detail: 'প্রতি মাসের টাকা সেই মাসের ঘরে বসবে',
-              on: _all,
-              onChanged: (v) => setState(() {
-                _all = v;
-                _error = null;
-              }),
-            ),
+          SwitchRow(
+            'সব বাকি একসাথে · ${tk(_b.due(cur))}',
+            key: const ValueKey('pay_all'),
+            detail: 'প্রতি মাসের টাকা সেই মাসের ঘরে বসবে',
+            on: _all,
+            onChanged: (v) => setState(() {
+              _all = v;
+              _error = null;
+            }),
           ),
         ],
-        const SizedBox(height: 12),
-        RowsCard(
+        RowList(
           rows: [
             if (!_all)
-              FieldRow(
+              AmountField(
                 'কত নিলেন',
                 _amount,
                 key: const ValueKey('pay_amount'),
-                number: true,
-                bold: true,
-                hint: '০',
-                suffix: 'টাকা',
               ),
             DateRow(
               'তারিখ',
@@ -217,7 +208,6 @@ class _PayFormState extends State<_PayForm> {
                 if (d != null && mounted) setState(() => _date = d);
               },
             ),
-            FieldRow('নোট', _note, hint: 'ঐচ্ছিক'),
             if (!_all && credit > 0) ...[
               SwitchRow(
                 'অগ্রিম থেকে কাটুন',
@@ -250,6 +240,8 @@ class _PayFormState extends State<_PayForm> {
               AppChip(v, on: _via == v, onTap: () => setState(() => _via = v)),
           ],
         ),
+        const SizedBox(height: 8),
+        FieldRow('নোট', _note, hint: 'ঐচ্ছিক'),
         FormError(_error),
         AppButton('আদায় রাখুন', key: const ValueKey('pay_save'), onTap: _save),
       ],

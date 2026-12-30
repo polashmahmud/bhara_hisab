@@ -10,6 +10,7 @@ import '../sheets/pay_sheet.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
+import '../widgets/hero_card.dart';
 import '../widgets/parts.dart';
 import '../widgets/sync_line.dart';
 import '../widgets/tenant_parts.dart';
@@ -72,7 +73,7 @@ class _TenantsScreenState extends State<TenantsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetHead(t.name, flatOf(s, t)),
-          RowsCard(
+          RowList(
             rows: [
               for (final (id, icon, text) in [
                 if (b.payMonth(monthOf(s.today)) != null)
@@ -85,31 +86,15 @@ class _TenantsScreenState extends State<TenantsScreen> {
                 ('pick', LucideIcons.listChecks, 'একাধিক বাছুন'),
                 ('delete', LucideIcons.trash2, 'মুছে ফেলুন'),
               ])
-                Tap(
+                LedgerRow(
                   key: ValueKey('menu_$id'),
-                  onTap: () => Navigator.pop(ctx, id),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Icon(
-                          icon,
-                          size: AppIcon.s18,
-                          color: id == 'delete' ? AppColors.red : AppColors.ink,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Txt(
-                            text,
-                            size: AppText.body2,
-                            color: id == 'delete'
-                                ? AppColors.red
-                                : AppColors.ink,
-                          ),
-                        ),
-                      ],
-                    ),
+                  leading: IconTile(
+                    icon,
+                    fg: id == 'delete' ? AppColors.red : AppColors.ink2,
                   ),
+                  title: text,
+                  color: id == 'delete' ? AppColors.red : AppColors.ink,
+                  onTap: () => Navigator.pop(ctx, id),
                 ),
             ],
           ),
@@ -166,95 +151,91 @@ class _TenantsScreenState extends State<TenantsScreen> {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: Gap.pagePadding,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: TabTitle('ভাড়াটিয়া', mLabel(cur))),
-                    Tap(
-                      key: const ValueKey('add_tenant'),
-                      label: 'নতুন ভাড়াটিয়া',
-                      onTap: () => openPage(context, const TenantForm()),
-                      child: const RoundIcon(
-                        LucideIcons.plus,
-                        size: 44,
-                        bg: AppColors.green,
-                        fg: Colors.white,
+                TabTitle(
+                  'ভাড়াটিয়া',
+                  mLabel(cur),
+                  action: Tap(
+                    key: const ValueKey('add_tenant'),
+                    label: 'নতুন ভাড়াটিয়া',
+                    onTap: () => openPage(context, const TenantForm()),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: const BoxDecoration(
+                        color: AppColors.soft,
+                        shape: BoxShape.circle,
                       ),
+                      child: const Icon(LucideIcons.plus, size: AppIcon.s20),
                     ),
-                  ],
+                  ),
                 ),
                 const SyncLine(),
-                const SizedBox(height: 16),
                 if (s.books.isEmpty)
                   const _Welcome()
                 else ...[
-                  if (here.isNotEmpty) _MonthCard(sum, s.dueDay),
+                  if (here.isNotEmpty)
+                    _MonthHero(
+                      sum,
+                      here.where((b) => b.due(cur) > 0).toList(),
+                      cur,
+                      late: sum.older > 0 || dayOf(s.today) > s.dueDay,
+                      quiet: picked != null,
+                    ),
                   if (s.books.length > 4) ...[
-                    const SizedBox(height: 12),
-                    AppCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            LucideIcons.search,
-                            size: AppIcon.s18,
-                            color: AppColors.ink3,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                    const SizedBox(height: 20),
+                    SoftBox(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.search,
+                              size: AppIcon.s18,
+                              color: AppColors.ink3,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
                               child: TextField(
                                 key: const ValueKey('search'),
                                 controller: _search,
                                 onChanged: (_) => setState(() {}),
-                                style: const TextStyle(fontSize: AppText.body2),
-                                decoration: bareInput(
-                                  'নাম, ফ্ল্যাট বা মোবাইল খুঁজুন',
+                                style: const TextStyle(
+                                  fontSize: AppText.bodyLg,
                                 ),
+                                decoration: bareInput('নাম, ফ্ল্যাট বা মোবাইল')
+                                    .copyWith(
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            vertical: 15,
+                                          ),
+                                    ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
-                  if (here.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    ChipLine(
-                      children: [
-                        for (final (v, text) in [
-                          (_Show.all, 'সব ${bn(here.length)}'),
-                          (_Show.owing, 'বাকি ${bn(owing)}'),
-                          (_Show.clear, 'শোধ ${bn(here.length - owing)}'),
-                        ])
-                          AppChip(
-                            text,
-                            on: _show == v,
-                            onTap: () => setState(() => _show = v),
-                          ),
-                        if (owing > 1 && picked == null)
-                          AppChip(
-                            'একসাথে আদায়',
-                            key: const ValueKey('bulk'),
-                            leading: const Icon(
-                              LucideIcons.banknote,
-                              size: AppIcon.s14,
-                              color: AppColors.green,
-                            ),
-                            onTap: () => openBulkSheet(context),
-                          ),
+                  if (owing > 0 && owing < here.length) ...[
+                    const SizedBox(height: 20),
+                    Segmented(
+                      options: [
+                        (_Show.all, 'সব ${bn(here.length)}'),
+                        (_Show.owing, 'বাকি ${bn(owing)}'),
+                        (_Show.clear, 'শোধ ${bn(here.length - owing)}'),
                       ],
+                      value: _show,
+                      onChanged: (v) => setState(() => _show = v),
                     ),
                   ],
                   for (final MapEntry(key: p, value: list) in groups.entries)
                     ..._group(s, p, list),
                   if (shown.isEmpty && here.isNotEmpty)
                     const Padding(
-                      padding: EdgeInsets.only(top: 16),
-                      child: EmptyCard('এখানে কেউ নেই'),
+                      padding: EdgeInsets.only(top: 20),
+                      child: EmptyLine('এখানে কেউ নেই'),
                     ),
                   if (gone.isNotEmpty) ...[
                     SectionTitle(
@@ -266,7 +247,8 @@ class _TenantsScreenState extends State<TenantsScreen> {
                         onTap: () => setState(() => _gone = !_gone),
                       ),
                     ),
-                    if (_gone) ..._tiles(s, gone),
+                    if (_gone)
+                      for (final b in gone) _row(s, b),
                   ],
                 ],
               ],
@@ -290,102 +272,48 @@ class _TenantsScreenState extends State<TenantsScreen> {
           },
       ].where((x) => x.isNotEmpty).join(' · '),
     ),
-    ..._tiles(s, list),
+    for (final b in list) _row(s, b),
   ];
 
-  List<Widget> _tiles(Store s, List<Book> list) => [
-    for (var i = 0; i < list.length; i += 2)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _tile(s, list[i])),
-              const SizedBox(width: 10),
-              Expanded(
-                child: i + 1 < list.length
-                    ? _tile(s, list[i + 1])
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
-        ),
-      ),
-  ];
-
-  Widget _tile(Store s, Book b) {
+  Widget _row(Store s, Book b) {
     final t = b.tenant;
     final cur = monthOf(s.today);
     final now = standing(b, s.today, s.dueDay);
     final due = b.due(cur);
-    final (bg, fg) = toneColors(switch (now.months) {
-      0 => Tone.ok,
-      1 => Tone.warn,
-      _ => Tone.bad,
-    });
     final on = _picked?.contains(b.id) ?? false;
     return Semantics(
       selected: on,
       child: GestureDetector(
         onLongPress: () => _menu(b),
-        child: Tap(
+        child: LedgerRow(
           key: ValueKey('open_${t.id}'),
-          onTap: () => _tap(b),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: AppColors.card().copyWith(
-              border: Border.all(
-                color: on ? AppColors.green : Colors.transparent,
-                width: 2,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (_picked != null)
-                      Icon(
-                        on ? LucideIcons.circleCheckBig : LucideIcons.circle,
-                        size: 36,
-                        color: on ? AppColors.green : AppColors.track,
-                      )
-                    else
-                      TenantAvatar(t, size: 36),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Txt.b(t.unit, maxLines: 1, color: AppColors.ink2),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Txt.b(t.name, size: AppText.body2, maxLines: 1),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Txt.b(
-                    tk(due > 0 ? due : b.rentFor(cur)),
-                    size: AppText.title,
-                    color: due > 0 ? fg : AppColors.ink,
+          leading: _picked == null
+              ? TenantAvatar(t, size: 46)
+              : SizedBox.square(
+                  dimension: 46,
+                  child: Icon(
+                    on ? LucideIcons.circleCheckBig : LucideIcons.circle,
+                    size: 28,
+                    color: on ? AppColors.green : AppColors.ink3,
                   ),
                 ),
-                const SizedBox(height: 6),
-                const Spacer(),
-                Pill(now.text, bg: bg, fg: fg),
-              ],
-            ),
-          ),
+          title: t.name,
+          detail: t.unit,
+          value: tk(due > 0 ? due : b.rentFor(cur)),
+          valueColor: due > 0 ? AppColors.red : AppColors.ink,
+          valueDetail: now.text,
+          onTap: () => _tap(b),
         ),
       ),
     );
   }
 
   Widget _pickBar(Store s, Set<String> picked) => Container(
-    padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
-    decoration: const BoxDecoration(
-      color: AppColors.surface,
-      border: Border(top: BorderSide(color: AppColors.line)),
+    margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: AppColors.soft,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     child: Row(
       children: [
@@ -435,7 +363,7 @@ Future<bool> deleteTenants(BuildContext context, Set<String> ids) async {
     title: '$who মুছবেন?',
     detail:
         'ভাড়া, অগ্রিম, রিডিং আর নথিসহ সব হিসাব মুছে যাবে। '
-        'শুধু চলে গিয়ে থাকলে «চলে গেছেন» বাছুন, হিসাব থেকে যাবে।',
+        'শুধু চলে গিয়ে থাকলে “চলে গেছেন” বাছুন, হিসাব থেকে যাবে।',
     action: 'মুছে ফেলুন',
     danger: true,
   );
@@ -445,96 +373,102 @@ Future<bool> deleteTenants(BuildContext context, Set<String> ids) async {
   return true;
 }
 
-class _MonthCard extends StatelessWidget {
+/// How the month stands across everyone, and collecting what is owed.
+class _MonthHero extends StatelessWidget {
   final MonthSum sum;
-  final int dueDay;
+  final List<Book> owing;
+  final String cur;
 
-  const _MonthCard(this.sum, this.dueDay);
+  /// Someone is past the day rent was due.
+  final bool late;
+
+  /// While choosing tenants the bar below has the actions.
+  final bool quiet;
+
+  const _MonthHero(
+    this.sum,
+    this.owing,
+    this.cur, {
+    required this.late,
+    required this.quiet,
+  });
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.all(18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final total = owing.fold<double>(0, (a, b) => a + b.due(cur));
+    if (owing.isEmpty) {
+      return HeroCard(
+        tone: HeroTone.clear,
+        label: sum.count == 0 ? 'এ মাসে' : 'এ মাসে আদায়',
+        amount: sum.count == 0 ? null : sum.collected,
+        title: 'কিছু বাকি নেই',
+        detail: sum.count == 0
+            ? 'ভাড়া নেওয়ার সময় হলে এখানে দেখা যাবে।'
+            : '${bn(sum.count)}জনের সবাই ভাড়া দিয়েছেন।',
+      );
+    }
+    return HeroCard(
+      tone: late ? HeroTone.owe : HeroTone.even,
+      label: 'মোট বাকি',
+      amount: total,
+      detail: '${bn(owing.length)}জনের কাছে',
+      stub: [
+        if (!quiet)
+          owing.length > 1
+              ? AppButton(
+                  'একসাথে আদায়',
+                  key: const ValueKey('bulk'),
+                  small: true,
+                  onTap: () => openBulkSheet(context),
+                )
+              : AppButton(
+                  'ভাড়া আদায়',
+                  key: const ValueKey('collect_one'),
+                  small: true,
+                  onTap: () => openPaySheet(context, owing.single.id),
+                ),
+      ],
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Figure(
-                'এ মাসে আদায়',
-                tk(sum.collected),
-                size: AppText.pageTitle,
-                color: AppColors.green,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Pill(
-              '${bn(sum.count)} জনে ${bn(sum.paid)} জন শোধ',
-              bg: sum.paid == sum.count ? AppColors.sage : AppColors.cream,
-              fg: sum.paid == sum.count ? AppColors.green : AppColors.ink2,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         ProgressBar(
           percent: sum.expected > 0 ? sum.collected / sum.expected * 100 : 0,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(child: Figure('মোট প্রাপ্য', tk(sum.expected))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Figure(
-                'বাকি',
-                tk(sum.left),
-                color: sum.left > 0 ? AppColors.red : AppColors.ink,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Figure(
-                'আগের বকেয়া',
-                tk(sum.older),
-                color: sum.older > 0 ? AppColors.red : AppColors.ink,
-              ),
-            ),
+            for (final (label, v) in [
+              ('এ মাসে আদায়', sum.collected),
+              ('এ মাসের ভাড়া', sum.expected),
+              if (sum.older > 0) ('আগের বকেয়া', sum.older),
+            ])
+              Expanded(child: Figure(label, tk(v))),
           ],
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _Welcome extends StatelessWidget {
   const _Welcome();
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.all(20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: RoundIcon(LucideIcons.users, size: 52),
-        ),
-        const SizedBox(height: 14),
-        const Txt.b('প্রথম ভাড়াটিয়া যোগ করুন', size: AppText.title),
-        const SizedBox(height: 4),
-        const Txt(
-          'নাম, ফ্ল্যাট আর ভাড়া দিলেই প্রতি মাসের হিসাব নিজে থেকে তৈরি হবে।',
-          color: AppColors.ink2,
-          height: 1.45,
-        ),
-        const SizedBox(height: 18),
-        AppButton(
-          'ভাড়াটিয়া যোগ করুন',
-          key: const ValueKey('first_tenant'),
-          icon: LucideIcons.plus,
-          onTap: () => openPage(context, const TenantForm()),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => Empty(
+    title: 'এখনো কেউ নেই',
+    detail: 'নাম, ফ্ল্যাট আর ভাড়া দিলেই প্রতি মাসের হিসাব নিজে থেকে তৈরি হবে।',
+    actions: [
+      AppButton(
+        'ভাড়াটিয়া যোগ করুন',
+        key: const ValueKey('first_tenant'),
+        small: true,
+        onTap: () => openPage(context, const TenantForm()),
+      ),
+      const SizedBox(height: 8),
+      LinkText(
+        'ধাপে ধাপে দেখিয়ে দিন',
+        key: const ValueKey('setup_again'),
+        onTap: () => context.read<Store>().setSetup(SetupMark.started),
+      ),
+    ],
   );
 }

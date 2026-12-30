@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:bhara_hisab/data/api.dart';
 import 'package:bhara_hisab/data/store.dart';
 import 'package:bhara_hisab/models.dart';
 import 'package:bhara_hisab/util/fmt.dart';
@@ -249,5 +250,135 @@ void main() {
     await a.login();
     expect(a.store.books, isEmpty);
     expect(a.store.dueDay, 5);
+  });
+
+  test('a reset empties the account everywhere and starts over', () async {
+    final server = FakeServer();
+    final a = await Phone.start(server.client);
+    final b = await Phone.start(server.client);
+    addTearDown(a.store.dispose);
+    addTearDown(b.store.dispose);
+    await a.login();
+    await b.login();
+    await a.store.setSetup(SetupMark.done);
+    await a.store.saveTenant(tenant('t1'));
+    await a.store.saveDueDay(12);
+    await a.store.setReminding(true);
+    await a.store.sync();
+    // Added on the other phone, and not seen here yet.
+    await b.store.sync();
+    await b.store.saveTenant(tenant('t2'));
+    await b.store.sync();
+    // More than one request can carry.
+    await a.store.savePayments([
+      for (var i = 0; i < 900; i++)
+        Payment(
+          id: 'p$i',
+          tenantId: 't1',
+          month: '2026-01',
+          date: '2026-01-05',
+          amount: 1,
+        ),
+    ]);
+
+    // With no internet nothing is lost.
+    server.offline = true;
+    await expectLater(a.store.reset((_) {}), throwsA(isA<ApiException>()));
+    expect(a.store.books, hasLength(1));
+    expect(a.store.stage, Stage.ready);
+    server.offline = false;
+
+    final steps = <double>[];
+    await a.store.reset(steps.add);
+    expect(steps.first, 0);
+    expect(steps.last, 1);
+    expect(steps.length, greaterThan(4));
+    expect([...steps]..sort(), steps);
+
+    expect(
+      server.rows.values.expand((t) => t.values),
+      everyElement(containsPair('deleted', true)),
+    );
+    expect(a.store.books, isEmpty);
+    expect(a.store.dueDay, 5);
+    expect(a.store.reminding, isFalse);
+    expect(a.store.pending, 0);
+    expect(a.store.stage, Stage.setup);
+    expect(a.session.signedIn, isTrue);
+
+    await b.store.sync();
+    expect(b.store.books, isEmpty);
+
+    // It works as new, over a restart too.
+    final again = Store(a.db, a.session, a.store.files);
+    addTearDown(again.dispose);
+    await again.load();
+    await again.attach();
+    await again.sync();
+    expect(again.stage, Stage.setup);
+    await again.saveTenant(tenant('t3'));
+    await again.sync();
+    await b.store.sync();
+    expect(b.store.books.single.id, 't3');
+  });
+
+  test('a reset cut short is finished by another', () async {
+    final server = FakeServer();
+    final a = await Phone.start(server.client);
+    addTearDown(a.store.dispose);
+    await a.login();
+    await a.store.saveTenant(tenant('t1'));
+    await a.store.sync();
+    server.during = () async => server.offline = true;
+    await expectLater(a.store.reset((_) {}), throwsA(isA<ApiException>()));
+    server.offline = false;
+    await a.store.reset((_) {});
+    expect(server.rows['tenants']!['t1']!['deleted'], isTrue);
+    expect(a.store.stage, Stage.setup);
+  });
+
+  test('only a new account is taken through the first steps', () async {
+    final server = FakeServer();
+    final a = await Phone.start(server.client);
+    addTearDown(a.store.dispose);
+    expect(a.store.stage, Stage.loading);
+    await a.login();
+    expect(a.store.stage, Stage.setup);
+    expect(a.store.setupStep, SetupStep.building);
+    await a.store.setSetup(SetupMark.started);
+    await a.store.saveProperty(
+      const Property(id: 'p1', name: 'বাড়ি', units: ['১A']),
+    );
+    expect(a.store.stage, Stage.setup);
+    expect(a.store.setupStep, SetupStep.charges);
+    await a.store.setSetup(SetupMark.charged);
+    expect(a.store.setupStep, SetupStep.tenant);
+    await a.store.sync();
+
+    // Kept over a restart.
+    final again = Store(a.db, a.session, a.store.files);
+    addTearDown(again.dispose);
+    await again.load();
+    expect(again.setupStep, SetupStep.tenant);
+
+    // The same account on another phone, even once emptied.
+    final b = await Phone.start(server.client);
+    addTearDown(b.store.dispose);
+    await b.login();
+    expect(b.store.stage, Stage.ready);
+    await b.store.delete('properties', 'p1');
+    expect(b.store.stage, Stage.ready);
+  });
+
+  test('a first sign-in that cannot sync still gets the first steps', () async {
+    final server = FakeServer();
+    final a = await Phone.start(server.client);
+    addTearDown(a.store.dispose);
+    await a.session.login('01712345678', '482915');
+    server.offline = true;
+    await a.store.attach();
+    expect(a.store.stage, Stage.loading);
+    await a.store.sync();
+    expect(a.store.stage, Stage.setup);
   });
 }
