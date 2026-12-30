@@ -47,14 +47,16 @@ flutter:
     # Shown on Windows notifications.
     - path: assets/icon/icon.png
       platforms: [windows]
+    # For PDFs, which need a font with Bangla shaping.
+    - assets/fonts/NotoSansBengali-Regular.ttf
+    - assets/fonts/NotoSansBengali-Bold.ttf
   fonts:
-    # Two cuts only; weights in between take the nearer one. PDFs load the
-    # same files.
-    - family: Noto Sans Bengali
+    # Two cuts only; weights in between take the nearer one.
+    - family: Li Ador Noirrit
       fonts:
-        - asset: assets/fonts/NotoSansBengali-Regular.ttf
+        - asset: assets/fonts/LiAdorNoirrit-Regular.ttf
           weight: 400
-        - asset: assets/fonts/NotoSansBengali-Bold.ttf
+        - asset: assets/fonts/LiAdorNoirrit-Bold.ttf
           weight: 700
 
 flutter_launcher_icons:

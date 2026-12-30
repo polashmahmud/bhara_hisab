@@ -47,5 +47,5 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# The old font. It may not be redistributed.
+# Li Ador Noirrit may not be redistributed; see README.
 /assets/fonts/LiAdor*.ttf
