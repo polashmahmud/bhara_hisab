@@ -1,0 +1,327 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+
+import '../data/store.dart';
+import '../models.dart';
+import '../services/rent_pdf.dart';
+import '../sheets/month_sheet.dart';
+import '../theme.dart';
+import '../util/fmt.dart';
+import '../util/rent_calc.dart';
+import '../widgets/parts.dart';
+import '../widgets/tenant_parts.dart';
+import 'home_shell.dart';
+import 'tenant_screen.dart' show sharePdf;
+
+/// A year of rent: the total, each month, each building, each tenant.
+class ReportScreen extends StatefulWidget {
+  const ReportScreen({super.key});
+
+  @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  String _year = curMonth().substring(0, 4);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<Store>();
+    if (s.books.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: const [
+          TabTitle('রিপোর্ট', 'বছরে কত উঠল, কার কত বাকি।'),
+          SizedBox(height: 16),
+          EmptyCard('ভাড়াটিয়া যোগ করলে এখানে হিসাব দেখা যাবে'),
+        ],
+      );
+    }
+    final cur = monthOf(s.today);
+    final years = {
+      cur.substring(0, 4),
+      for (final b in s.books) ...[
+        for (final r in b.ledger(cur))
+          if (!r.opening) r.month.substring(0, 4),
+        for (final p in b.payments) p.date.substring(0, 4),
+      ],
+    }.toList()..sort();
+    final at = years.indexOf(_year);
+
+    // Each tenant's months of this year, by month number.
+    final byBook = {
+      for (final b in s.books)
+        b: {
+          for (final r in [...b.ledger(cur), ...b.ahead(cur)])
+            if (r.month.startsWith(_year)) r.month: r,
+        },
+    }..removeWhere((_, rows) => rows.isEmpty);
+    final months = [
+      for (var i = 1; i <= 12; i++) '$_year-${i.toString().padLeft(2, '0')}',
+    ];
+    double sum(Iterable<RentRow> rows, double Function(RentRow r) f) =>
+        rows.fold(0, (a, r) => a + f(r));
+    final all = byBook.values.expand((m) => m.values);
+    final due = sum(all, (r) => r.due);
+    final left = sum(all, (r) => r.left);
+    final paid = sum(all, (r) => r.paid);
+    final cash = s.books.fold<double>(0, (a, b) => a + b.cashIn(_year));
+    final credit = s.active.fold<double>(0, (a, b) => a + b.credit);
+    final monthRows = [
+      for (final m in months) (m, [for (final rows in byBook.values) ?rows[m]]),
+    ].where((x) => x.$2.isNotEmpty).toList();
+
+    final groups = <Property?, double>{};
+    for (final MapEntry(key: b, value: rows) in byBook.entries) {
+      final p = s.property(b.tenant.propertyId);
+      groups[p] = (groups[p] ?? 0) + sum(rows.values, (r) => r.paid);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        const TabTitle('রিপোর্ট', 'বছরে কত উঠল, কার কত বাকি।'),
+        const SizedBox(height: 16),
+        RowsCard(
+          rows: [
+            MonthRow(
+              '${bn(_year)} সাল',
+              onBack: at <= 0
+                  ? null
+                  : () => setState(() => _year = years[at - 1]),
+              onNext: at < 0 || at >= years.length - 1
+                  ? null
+                  : () => setState(() => _year = years[at + 1]),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Figure(
+                    'এ বছরের ভাড়া আদায়',
+                    tk(paid),
+                    size: AppText.pageTitle,
+                    color: AppColors.green,
+                  ),
+                  const SizedBox(height: 8),
+                  ProgressBar(percent: due > 0 ? (due - left) / due * 100 : 0),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: Figure('প্রাপ্য', tk(due))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Figure(
+                          'বাকি',
+                          tk(left),
+                          color: left > 0 ? AppColors.red : AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Figure('হাতে অগ্রিম', tk(credit))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Txt.sub(
+                    'এ বছর হাতে এসেছে ${tk(cash)}: নগদ ভাড়া আর জমা অগ্রিম, শুরুর জামানত বাদে।',
+                    height: 1.4,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SectionTitle('মাস × ভাড়াটিয়া', count: 'ঘরে চাপলে বিস্তারিত'),
+        AppCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _matrix(context, byBook, months),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final st in RowStatus.values) StatusPill(st)],
+              ),
+            ],
+          ),
+        ),
+        if (groups.length > 1) ...[
+          const SectionTitle('ভবন অনুযায়ী আদায়'),
+          RowsCard(
+            rows: [
+              for (final MapEntry(key: p, value: v) in groups.entries)
+                Fact(
+                  p?.name ?? 'ভবন ছাড়া',
+                  paid > 0 ? '${tk(v)} · ${pct(v / paid * 100)}' : tk(v),
+                ),
+            ],
+          ),
+        ],
+        const SectionTitle('মাস ধরে', count: 'যে মাসের ভাড়া · PDF নিতে চাপুন'),
+        RowsCard(
+          rows: [
+            for (final (m, rows) in monthRows.reversed)
+              Tap(
+                onTap: () => sharePdf(
+                  context,
+                  'bhara-$m.pdf',
+                  () => monthPdf(_pages(s, s.books), m, s.today),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Txt.b(mLabel(m)),
+                            Txt.sub(
+                              sum(rows, (r) => r.left) > 0
+                                  ? 'বাকি ${tk(sum(rows, (r) => r.left))} · ${bn(rows.where((r) => r.left > 0).length)}জন'
+                                  : 'সবাই শোধ',
+                            ),
+                          ],
+                        ),
+                      ),
+                      Txt.b(
+                        tk(sum(rows, (r) => r.paid)),
+                        color: AppColors.green,
+                      ),
+                      const SizedBox(width: 10),
+                      const Icon(
+                        LucideIcons.fileText,
+                        size: AppIcon.s16,
+                        color: AppColors.ink3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        AppButton(
+          'সবার খতিয়ান PDF',
+          icon: LucideIcons.fileText,
+          kind: ButtonKind.outline,
+          onTap: s.active.isEmpty
+              ? null
+              : () => sharePdf(
+                  context,
+                  'khatian-shobar.pdf',
+                  () => statementPdf(_pages(s, s.active), s.today),
+                ),
+        ),
+      ],
+    );
+  }
+
+  List<PdfTenant> _pages(Store s, Iterable<Book> books) => [
+    for (final b in books)
+      (book: b, building: s.property(b.tenant.propertyId)?.name),
+  ];
+
+  Widget _matrix(
+    BuildContext context,
+    Map<Book, Map<String, RentRow>> byBook,
+    List<String> months,
+  ) {
+    const head = 20.0;
+    const line = 42.0;
+    // The names stay in place while the months scroll past them.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: head),
+                for (final b in byBook.keys)
+                  SizedBox(
+                    height: line,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Txt.b(b.tenant.unit, size: AppText.meta, maxLines: 1),
+                        Txt.sub(b.tenant.name, size: AppText.tiny, maxLines: 1),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              // A new year opens on its latest months.
+              key: ValueKey(_year),
+              scrollDirection: Axis.horizontal,
+              reverse: int.parse(curMonth().substring(5)) > 6,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      for (final m in months)
+                        SizedBox(
+                          width: 36,
+                          height: head,
+                          child: Txt.sub(
+                            mShort(m),
+                            size: AppText.badge,
+                            align: TextAlign.center,
+                            maxLines: 1,
+                          ),
+                        ),
+                    ],
+                  ),
+                  for (final MapEntry(key: b, value: rows) in byBook.entries)
+                    Row(
+                      children: [
+                        for (final m in months) _cell(context, b, m, rows[m]),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, Book b, String month, RentRow? r) {
+    if (r == null) return const SizedBox(width: 36, height: 42);
+    final (text, icon, bg, fg) = statusLook(r.status);
+    return Tap(
+      onTap: () => openMonthSheet(context, b.id, month),
+      label: '${b.tenant.name}, ${mLabel(month)}, $text',
+      child: SizedBox(
+        width: 36,
+        height: 42,
+        child: Center(
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: AppIcon.s14, color: fg),
+          ),
+        ),
+      ),
+    );
+  }
+}
