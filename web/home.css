@@ -1,9 +1,9 @@
-@font-face{font-family:"Li Ador Noirrit";src:url(assets/assets/fonts/LiAdorNoirrit-Regular.ttf);font-weight:400;font-display:swap}
-@font-face{font-family:"Li Ador Noirrit";src:url(assets/assets/fonts/LiAdorNoirrit-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Bengali";src:url(assets/assets/fonts/NotoSansBengali-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:"Noto Sans Bengali";src:url(assets/assets/fonts/NotoSansBengali-Bold.ttf);font-weight:700;font-display:swap}
 :root{color-scheme:light;--page:#fdfcfa;--soft:#f5f2ee;--line:#ebe7e2;--ink:#2e2926;--ink2:#6a625d;--green:#1f5c3f;--deep:#17472f;--mint:#cfe3d6}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:88px}
-body{margin:0;background:var(--page);color:var(--ink);font:18px/1.6 "Li Ador Noirrit","Noto Sans Bengali",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--page);color:var(--ink);font:18px/1.6 "Noto Sans Bengali",sans-serif;overflow-x:clip}
 img{display:block;max-width:100%;height:auto}
 a{color:inherit;text-decoration:none}
 h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}

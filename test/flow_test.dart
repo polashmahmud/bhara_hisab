@@ -16,9 +16,9 @@ void main() {
   late Phone phone;
 
   setUpAll(() async {
-    final font = FontLoader('Li Ador Noirrit')
-      ..addFont(rootBundle.load('assets/fonts/LiAdorNoirrit-Regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/LiAdorNoirrit-Bold.ttf'));
+    final font = FontLoader('Noto Sans Bengali')
+      ..addFont(rootBundle.load('assets/fonts/NotoSansBengali-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/NotoSansBengali-Bold.ttf'));
     await font.load();
   });
 

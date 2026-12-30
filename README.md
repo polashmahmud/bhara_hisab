@@ -61,16 +61,7 @@ You need Flutter with Dart 3.13.5 or newer. To build for Windows you also need V
    cd bhara_hisab
    ```
 
-3. Add the font. The app uses Li Ador Noirrit by [Lipighor](https://lipighor.com), whose licence does not allow redistribution, so it is not in this repository. **The build fails without it.** Download it and save the regular and bold Unicode files as:
-
-   ```
-   assets/fonts/LiAdorNoirrit-Regular.ttf
-   assets/fonts/LiAdorNoirrit-Bold.ttf
-   ```
-
-   To use another Bangla font, save its files under the same names. PDFs use Noto Sans Bengali, which is included.
-
-4. Run the app:
+3. Run the app:
 
    ```bash
    flutter pub get
@@ -156,4 +147,4 @@ Tested on an Android emulator. On Windows, automated tests cover the main flows,
 
 ## License
 
-[MIT](LICENSE). The fonts are not covered: Li Ador Noirrit has its own licence from Lipighor, and Noto Sans Bengali is under the [SIL Open Font License](assets/fonts/OFL-NotoSansBengali.txt).
+[MIT](LICENSE). The font is not covered: Noto Sans Bengali is under the [SIL Open Font License](assets/fonts/OFL-NotoSansBengali.txt).

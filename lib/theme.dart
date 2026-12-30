@@ -82,7 +82,7 @@ abstract final class AppIcon {
   static const s24 = 24.0;
 }
 
-const appFont = 'Li Ador Noirrit';
+const appFont = 'Noto Sans Bengali';
 const tapDuration = Duration(milliseconds: 150);
 
 /// No animation when the device asks for reduced motion.
