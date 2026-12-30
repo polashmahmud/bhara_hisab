@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'platform.dart';
+
 /// Warm paper and ink. Colour is kept for two jobs: [green] says what to press
 /// next, and [pos] and [red] say how money stands. Everything else is gray.
 abstract final class AppColors {
@@ -68,8 +70,7 @@ abstract final class AppRadius {
 
 /// Space, not lines, keeps things apart.
 abstract final class Gap {
-  static const page = 20.0;
-  static const pagePadding = EdgeInsets.fromLTRB(page, 20, page, 40);
+  static double get page => isDesktop ? 28 : 20;
 }
 
 abstract final class AppIcon {
@@ -84,7 +85,7 @@ abstract final class AppIcon {
 const appFont = 'Li Ador Noirrit';
 const tapDuration = Duration(milliseconds: 150);
 
-/// No animation when the phone asks for reduced motion.
+/// No animation when the device asks for reduced motion.
 Duration motion(BuildContext context, Duration d) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
 
@@ -110,6 +111,9 @@ ThemeData buildTheme() {
             ? AppColors.green
             : AppColors.track,
       ),
+    ),
+    tooltipTheme: const TooltipThemeData(
+      waitDuration: Duration(milliseconds: 500),
     ),
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,

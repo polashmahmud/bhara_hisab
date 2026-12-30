@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 
@@ -65,13 +66,25 @@ class Txt extends StatelessWidget {
   );
 }
 
-/// Anything tappable: shrinks a little under the finger and buzzes.
+/// Anything to press. On a phone it shrinks a little under the finger and
+/// buzzes; on a computer it lights up under the pointer and has a ring around
+/// it while the keyboard is on it.
 class Tap extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final String? label;
 
-  const Tap({super.key, required this.child, this.onTap, this.label});
+  /// For a row on a computer: a tint behind it under the pointer, a little
+  /// wider than it is.
+  final bool wash;
+
+  const Tap({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.label,
+    this.wash = false,
+  });
 
   @override
   State<Tap> createState() => _TapState();
@@ -79,34 +92,167 @@ class Tap extends StatefulWidget {
 
 class _TapState extends State<Tap> {
   bool _down = false;
+  bool _over = false;
+  bool _focused = false;
 
   void _set(bool v) {
     if (widget.onTap != null) setState(() => _down = v);
   }
+
+  /// Handled here, so that Enter on a button never reaches [EnterScope].
+  static const _keys = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+  };
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: widget.onTap != null,
     enabled: widget.onTap != null,
     label: widget.label,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      onTap: widget.onTap == null
-          ? null
-          : () {
-              HapticFeedback.lightImpact();
-              widget.onTap!();
-            },
-      child: AnimatedScale(
-        scale: _down ? 0.97 : 1,
-        duration: motion(context, tapDuration),
-        child: widget.child,
+    child: isDesktop ? _desktop() : _phone(),
+  );
+
+  Widget _phone() => _press(
+    onTap: widget.onTap == null
+        ? null
+        : () {
+            HapticFeedback.lightImpact();
+            widget.onTap!();
+          },
+    small: 0.97,
+    child: widget.child,
+  );
+
+  Widget _desktop() {
+    final live = widget.onTap != null;
+    return FocusableActionDetector(
+      enabled: live,
+      mouseCursor: live ? SystemMouseCursors.click : MouseCursor.defer,
+      shortcuts: _keys,
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => widget.onTap?.call(),
+        ),
+      },
+      onShowHoverHighlight: (v) => setState(() => _over = v),
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      child: _press(
+        onTap: widget.onTap,
+        small: widget.wash ? 1 : 0.98,
+        child: CustomPaint(
+          painter: widget.wash && _over ? const RowTint(AppColors.soft) : null,
+          foregroundPainter: _focused ? const _Ring() : null,
+          child: AnimatedOpacity(
+            opacity: _over && live && !widget.wash ? 0.8 : 1,
+            duration: motion(context, tapDuration),
+            child: widget.child,
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _press({
+    required VoidCallback? onTap,
+    required double small,
+    required Widget child,
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTapDown: (_) => _set(true),
+    onTapUp: (_) => _set(false),
+    onTapCancel: () => _set(false),
+    onTap: onTap,
+    child: AnimatedScale(
+      scale: _down ? small : 1,
+      duration: motion(context, tapDuration),
+      child: child,
     ),
   );
+}
+
+/// Colour behind a row, reaching past its sides.
+class RowTint extends CustomPainter {
+  final Color color;
+
+  const RowTint(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTRB(-10, 0, size.width + 10, size.height),
+      const Radius.circular(AppRadius.inner),
+    ),
+    Paint()..color = color,
+  );
+
+  @override
+  bool shouldRepaint(RowTint old) => old.color != color;
+}
+
+class _Ring extends CustomPainter {
+  const _Ring();
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      (Offset.zero & size).inflate(3),
+      const Radius.circular(AppRadius.inner),
+    ),
+    Paint()
+      ..color = AppColors.green
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2,
+  );
+
+  @override
+  bool shouldRepaint(_Ring old) => false;
+}
+
+/// On a computer, Enter anywhere in a form presses its main button.
+class EnterScope extends StatefulWidget {
+  final Widget child;
+
+  /// Give it one to hold the keyboard when no field does.
+  final FocusNode? focusNode;
+
+  const EnterScope({super.key, required this.child, this.focusNode});
+
+  @override
+  State<EnterScope> createState() => _EnterScopeState();
+}
+
+class _EnterScopeState extends State<EnterScope> {
+  final _buttons = <_AppButtonState>[];
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent ||
+        (e.logicalKey != LogicalKeyboardKey.enter &&
+            e.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    // In a message Enter starts a new line.
+    final field = primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>();
+    if (field != null && field.maxLines != 1) return KeyEventResult.ignored;
+    final press = _buttons.where((b) => b._live).lastOrNull?.widget.onTap;
+    if (press == null) return KeyEventResult.ignored;
+    press();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => !isDesktop
+      ? widget.child
+      : Focus(
+          focusNode: widget.focusNode,
+          autofocus: widget.focusNode != null,
+          canRequestFocus: widget.focusNode != null,
+          skipTraversal: true,
+          onKeyEvent: _onKey,
+          child: widget.child,
+        );
 }
 
 /// A hairline card, for the few things that need an edge.
@@ -152,7 +298,7 @@ class RowList extends StatelessWidget {
 /// the end of an editor, [destroy] the answer to "are you sure".
 enum ButtonKind { primary, soft, onTint, danger, destroy }
 
-class AppButton extends StatelessWidget {
+class AppButton extends StatefulWidget {
   final String text;
   final VoidCallback? onTap;
   final IconData? icon;
@@ -173,7 +319,34 @@ class AppButton extends StatelessWidget {
   });
 
   @override
+  State<AppButton> createState() => _AppButtonState();
+}
+
+class _AppButtonState extends State<AppButton> {
+  _EnterScopeState? _scope;
+
+  bool get _live =>
+      widget.kind == ButtonKind.primary &&
+      !widget.small &&
+      !widget.busy &&
+      widget.onTap != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _scope = context.findAncestorStateOfType<_EnterScopeState>();
+    _scope?._buttons.add(this);
+  }
+
+  @override
+  void dispose() {
+    _scope?._buttons.remove(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final AppButton(:text, :onTap, :icon, :kind, :busy, :small) = widget;
     final (bg, fg) = switch (kind) {
       ButtonKind.primary => (AppColors.green, Colors.white),
       ButtonKind.soft => (AppColors.soft, AppColors.ink),
@@ -187,10 +360,12 @@ class AppButton extends StatelessWidget {
       child: Opacity(
         opacity: live || busy ? 1 : 0.45,
         child: Container(
-          constraints: BoxConstraints(minHeight: small ? 44 : 54),
+          constraints: BoxConstraints(
+            minHeight: isDesktop ? (small ? 40 : 48) : (small ? 44 : 54),
+          ),
           padding: EdgeInsets.symmetric(
             horizontal: small ? 18 : 20,
-            vertical: small ? 8 : 12,
+            vertical: isDesktop ? (small ? 7 : 10) : (small ? 8 : 12),
           ),
           decoration: BoxDecoration(
             color: bg,
@@ -280,25 +455,28 @@ class AppChip extends StatelessWidget {
   }
 }
 
-/// Chips in one sideways-scrolling line.
+/// Chips side by side: on a phone in one sideways-scrolling line, on a computer
+/// going on to a new line when they must.
 class ChipLine extends StatelessWidget {
   final List<Widget> children;
 
   const ChipLine({super.key, required this.children});
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    clipBehavior: Clip.none,
-    child: Row(
-      children: [
-        for (final (i, c) in children.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          c,
-        ],
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => isDesktop
+      ? Wrap(spacing: 8, runSpacing: 8, children: children)
+      : SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              for (final (i, c) in children.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                c,
+              ],
+            ],
+          ),
+        );
 }
 
 /// One of a few, side by side in equal parts.
@@ -670,20 +848,60 @@ class IconTap extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Tap(
-    onTap: onTap,
-    label: label,
-    child: Opacity(
-      opacity: onTap == null ? 0.3 : 1,
-      child: SizedBox.square(
-        dimension: 44,
-        child: Icon(icon, size: AppIcon.s20, color: color),
+  Widget build(BuildContext context) {
+    final button = Tap(
+      onTap: onTap,
+      label: label,
+      child: Opacity(
+        opacity: onTap == null ? 0.3 : 1,
+        child: SizedBox.square(
+          dimension: isDesktop ? 40 : 44,
+          child: Icon(icon, size: AppIcon.s20, color: color),
+        ),
       ),
+    );
+    return isDesktop
+        ? Tooltip(message: label, excludeFromSemantics: true, child: button)
+        : button;
+  }
+}
+
+/// A page's list. In a window it runs down the middle of the space there is,
+/// never too wide to read.
+class PageList extends StatelessWidget {
+  final List<Widget> children;
+  final double width;
+  final double? top;
+  final ScrollController? controller;
+
+  const PageList({
+    super.key,
+    required this.children,
+    this.width = 720,
+    this.top,
+    this.controller,
+  });
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => ListView(
+      controller: controller,
+      padding: EdgeInsets.fromLTRB(
+        sidePadding(box.maxWidth, width),
+        top ?? (isDesktop ? 28 : 20),
+        sidePadding(box.maxWidth, width),
+        40,
+      ),
+      children: children,
     ),
   );
 }
 
-/// A page opened over the tabs: back, a centred title, one tool.
+double sidePadding(double space, double width) =>
+    isDesktop && space - width > Gap.page * 2 ? (space - width) / 2 : Gap.page;
+
+/// A page with a title and one tool. Opened over another it has a way back;
+/// beside a list, in a window, it has none.
 class SubPage extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -696,6 +914,13 @@ class SubPage extends StatelessWidget {
   final Widget? footer;
   final List<Widget> children;
   final ScrollController? controller;
+  final bool back;
+
+  /// The most it takes of a window.
+  final double width;
+
+  /// See [EnterScope].
+  final FocusNode? focusNode;
 
   const SubPage({
     super.key,
@@ -706,10 +931,81 @@ class SubPage extends StatelessWidget {
     this.footer,
     required this.children,
     this.controller,
+    this.back = true,
+    this.width = 640,
+    this.focusNode,
   });
 
+  Widget _middle(Widget child) => Align(
+    alignment: Alignment.topCenter,
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width + Gap.page * 2),
+      child: child,
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      isDesktop ? _desktop(context) : _phone(context);
+
+  Widget _desktop(BuildContext context) => EnterScope(
+    focusNode: focusNode,
+    child: Scaffold(
+      bottomNavigationBar: footer == null
+          ? null
+          : _middle(FootBar(child: footer!)),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _middle(
+            Padding(
+              padding: EdgeInsets.fromLTRB(back ? 10 : Gap.page, 18, 12, 6),
+              child: Row(
+                children: [
+                  if (back) ...[
+                    IconTap(
+                      LucideIcons.arrowLeft,
+                      label: 'ফিরুন',
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Txt.b(
+                          title,
+                          size: AppText.display,
+                          maxLines: 1,
+                          height: 1.3,
+                        ),
+                        if (subtitle != null)
+                          Txt.sub(subtitle!, size: AppText.label, maxLines: 1),
+                      ],
+                    ),
+                  ),
+                  ?action,
+                ],
+              ),
+            ),
+          ),
+          if (top != null) _middle(top!),
+          Expanded(
+            child: PageList(
+              controller: controller,
+              width: width,
+              top: 12,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _phone(BuildContext context) => Scaffold(
     bottomNavigationBar: footer == null ? null : FootBar(child: footer!),
     body: SafeArea(
       bottom: false,
@@ -774,7 +1070,12 @@ class FootBar extends StatelessWidget {
     child: SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Gap.page, 8, Gap.page, 14),
+        padding: EdgeInsets.fromLTRB(
+          Gap.page,
+          8,
+          Gap.page,
+          isDesktop ? 20 : 14,
+        ),
         child: child,
       ),
     ),
@@ -801,7 +1102,7 @@ class _SoftBoxState extends State<SoftBox> {
     onFocusChange: (v) => setState(() => _focused = v),
     child: AnimatedContainer(
       duration: motion(context, tapDuration),
-      constraints: const BoxConstraints(minHeight: 52),
+      constraints: BoxConstraints(minHeight: isDesktop ? 46 : 52),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         color: AppColors.soft,
@@ -881,9 +1182,9 @@ class FieldRow extends StatelessWidget {
                 color: AppColors.ink,
               ),
               decoration: bareInput(hint).copyWith(
-                contentPadding: const EdgeInsets.symmetric(
+                contentPadding: EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 15,
+                  vertical: isDesktop ? 13 : 15,
                 ),
               ),
             ),
@@ -1008,12 +1309,21 @@ class DateRow extends StatelessWidget {
   );
 }
 
-/// A bottom sheet that scrolls and rises with the keyboard.
-/// A [locked] one is closed only by what is in it.
+/// A form over the page: a sheet from the bottom of a phone, a dialog in the
+/// middle of a window. A [locked] one is closed only by what is in it.
 Future<T?> showAppSheet<T>(
   BuildContext context,
   WidgetBuilder builder, {
   bool locked = false,
+}) => isDesktop
+    ? _showDialog<T>(context, builder, locked: locked)
+    : _showBottomSheet<T>(context, builder, locked: locked);
+
+/// Scrolls and rises with the keyboard.
+Future<T?> _showBottomSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  required bool locked,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
@@ -1057,6 +1367,86 @@ Future<T?> showAppSheet<T>(
   ),
 );
 
+/// Escape, the cross or a click outside closes it.
+Future<T?> _showDialog<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  required bool locked,
+}) => showDialog<T>(
+  context: context,
+  barrierDismissible: !locked,
+  barrierColor: const Color(0x592E2926),
+  builder: (_) => Dialog(
+    backgroundColor: AppColors.page,
+    surfaceTintColor: Colors.transparent,
+    clipBehavior: Clip.antiAlias,
+    insetPadding: const EdgeInsets.all(24),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
+    ),
+    child: SizedBox(width: 500, child: _DialogBody(builder, locked: locked)),
+  ),
+);
+
+class _DialogBody extends StatefulWidget {
+  final WidgetBuilder builder;
+  final bool locked;
+
+  const _DialogBody(this.builder, {required this.locked});
+
+  @override
+  State<_DialogBody> createState() => _DialogBodyState();
+}
+
+class _DialogBodyState extends State<_DialogBody> {
+  @override
+  void initState() {
+    super.initState();
+    // Ready to type in.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FocusScope.of(context).nextFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => EnterScope(
+    child: Stack(
+      children: [
+        SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(28, 26, 28, 28),
+          child: widget.builder(context),
+        ),
+        if (!widget.locked)
+          Positioned(
+            top: 14,
+            right: 14,
+            child: ExcludeFocus(
+              child: IconTap(
+                LucideIcons.x,
+                label: 'বন্ধ করুন (Esc)',
+                color: AppColors.ink3,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// The heading of a sheet, clear of its cross.
+class SheetTitle extends StatelessWidget {
+  final String text;
+
+  const SheetTitle(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(right: isDesktop ? 32 : 0),
+    child: Txt.b(text, size: AppText.display),
+  );
+}
+
 Future<bool> confirm(
   BuildContext context, {
   required String title,
@@ -1069,7 +1459,7 @@ Future<bool> confirm(
       (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Txt.b(title, size: AppText.display),
+          SheetTitle(title),
           const SizedBox(height: 6),
           Txt(detail, color: AppColors.ink2, height: 1.45),
           const SizedBox(height: 24),
@@ -1110,6 +1500,7 @@ void showToast(
       SnackBar(
         content: Text(text, style: const TextStyle(fontFamily: appFont)),
         behavior: SnackBarBehavior.floating,
+        width: isDesktop ? 460 : null,
         backgroundColor: AppColors.ink,
         duration: Duration(seconds: onPressed == null ? 3 : 6),
         persist: false,
@@ -1134,4 +1525,14 @@ Future<void> copyText(BuildContext context, String text, String done) async {
 }
 
 Future<void> openPage(BuildContext context, Widget page) =>
-    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+    Navigator.of(context).push<void>(
+      isDesktop
+          ? PageRouteBuilder(
+              transitionDuration: motion(context, tapDuration),
+              reverseTransitionDuration: motion(context, tapDuration),
+              pageBuilder: (_, _, _) => page,
+              transitionsBuilder: (_, a, _, child) =>
+                  FadeTransition(opacity: a, child: child),
+            )
+          : MaterialPageRoute(builder: (_) => page),
+    );

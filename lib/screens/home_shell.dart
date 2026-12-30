@@ -10,6 +10,8 @@ import 'report_screen.dart';
 import 'settings_screen.dart';
 import 'tenants_screen.dart';
 
+/// The app on a phone: the tabs along the bottom. In a window it is
+/// `DesktopShell`.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -31,7 +33,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    // Coming back to the app: fetch what other phones added, and turn the
+    // Coming back to the app: fetch what other devices added, and turn the
     // day over if it changed.
     _life = AppLifecycleListener(
       onResume: () {

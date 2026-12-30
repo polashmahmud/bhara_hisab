@@ -8,7 +8,9 @@ import 'package:provider/provider.dart';
 
 import '../data/store.dart';
 import '../models.dart';
+import '../platform.dart';
 import '../screens/tenant_form.dart' show takeImage;
+import '../services/pictures.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../widgets/parts.dart';
@@ -45,8 +47,12 @@ class _DocumentFormState extends State<_DocumentForm> {
     super.dispose();
   }
 
-  Future<void> _image(ImageSource source) async {
-    final bytes = await takeImage(ScaffoldMessenger.of(context), source);
+  /// From the camera or gallery of a phone, or a file on a computer.
+  Future<void> _image([ImageSource? source]) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final bytes = source == null
+        ? await pickPicture(messenger)
+        : await takeImage(messenger, source);
     if (bytes == null || !mounted) return;
     setState(() {
       _bytes = bytes;
@@ -148,9 +154,22 @@ class _DocumentFormState extends State<_DocumentForm> {
       Row(
         children: [
           for (final (i, (icon, text, onTap)) in [
-            (LucideIcons.camera, 'ক্যামেরা', () => _image(ImageSource.camera)),
-            (LucideIcons.image, 'গ্যালারি', () => _image(ImageSource.gallery)),
-            (LucideIcons.fileText, 'PDF', _pickPdf),
+            if (isDesktop) ...[
+              (LucideIcons.image, 'ছবি বাছুন', _image),
+              (LucideIcons.fileText, 'PDF বাছুন', _pickPdf),
+            ] else ...[
+              (
+                LucideIcons.camera,
+                'ক্যামেরা',
+                () => _image(ImageSource.camera),
+              ),
+              (
+                LucideIcons.image,
+                'গ্যালারি',
+                () => _image(ImageSource.gallery),
+              ),
+              (LucideIcons.fileText, 'PDF', _pickPdf),
+            ],
           ].indexed) ...[
             if (i > 0) const SizedBox(width: 8),
             Expanded(

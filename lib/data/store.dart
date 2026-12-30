@@ -20,13 +20,13 @@ enum SyncStatus { idle, syncing, offline, failed }
 /// steps, or the app.
 enum Stage { loading, setup, ready }
 
-/// How far a new landlord has said they are; kept on the phone.
+/// How far a new landlord has said they are; kept on this device.
 enum SetupMark { started, charged, done }
 
 /// The step to do next, in order.
 enum SetupStep { building, charges, tenant, done }
 
-/// All of the app's data. Every change lands on the phone first and is sent
+/// All of the app's data. Every change lands here first and is sent
 /// to the server when it can be reached.
 class Store extends ChangeNotifier {
   /// Synced types, parents first: a tenant must arrive before a payment.
@@ -106,7 +106,7 @@ class Store extends ChangeNotifier {
     unawaited(sync());
   }
 
-  /// Leaves nothing on the phone.
+  /// Leaves nothing behind.
   Future<void> detach() async {
     _timer?.cancel();
     await _running;
@@ -129,6 +129,9 @@ class Store extends ChangeNotifier {
   // ── Reading the data ────────────────────────────────────────────────────
 
   String get today => todayStr();
+
+  /// Has everything look again, for when the day may have changed.
+  void touch() => notifyListeners();
 
   Book? book(String id) => books.where((b) => b.id == id).firstOrNull;
 
@@ -186,7 +189,7 @@ class Store extends ChangeNotifier {
       return byDate != 0 ? byDate : idB.compareTo(idA);
     }
 
-    // Two phones may each have written the same month while offline; the
+    // Two devices may each have written the same month while offline; the
     // later one stands. Rows come out in the order they were edited.
     List<T> last<T>(List<T> all, String Function(T) key) =>
         {for (final x in all) key(x): x}.values.toList();
@@ -342,7 +345,7 @@ class Store extends ChangeNotifier {
     return _put('settings', old?.id ?? newId(), {'due_day': day});
   }
 
-  /// Keeps a picture or PDF on the phone and lines it up for the server.
+  /// Keeps a picture or PDF here and lines it up for the server.
   Future<String> addFile(Uint8List bytes) async {
     final id = newId();
     await files.put(id, bytes);
@@ -419,7 +422,7 @@ class Store extends ChangeNotifier {
     ]);
   }
 
-  /// Always later than the copy it replaces, even if this phone's clock is
+  /// Always later than the copy it replaces, even if this device's clock is
   /// behind the one that wrote it.
   Row _edited(
     String type,
@@ -562,7 +565,7 @@ class Store extends ChangeNotifier {
   // ── Starting over ───────────────────────────────────────────────────────
 
   /// Deletes everything this account has in the app, on the server and so on
-  /// its other phones too, then leaves this one as after a first sign-in.
+  /// its other devices too, then leaves this one as after a first sign-in.
   /// [onProgress] is told how far it is, 0 to 1.
   ///
   /// Nothing is deleted unless the server answers first. Cut short after
@@ -585,7 +588,7 @@ class Store extends ChangeNotifier {
     onProgress(0);
     _setStatus(SyncStatus.syncing);
     try {
-      // Records another phone added must go as well, so fetch them first.
+      // Records another device added must go as well, so fetch them first.
       while (await _exchange()) {}
       onProgress(0.1);
 
@@ -686,7 +689,7 @@ class Store extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  // ── This phone only ─────────────────────────────────────────────────────
+  // ── This device only ─────────────────────────────────────────────────────
 
   SetupMark? get _setup => SetupMark.values.asNameMap()[_meta['setup']];
 

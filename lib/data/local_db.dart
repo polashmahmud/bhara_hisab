@@ -40,7 +40,7 @@ class Row {
   );
 }
 
-/// The phone's copy of everything, so the app works with no internet.
+/// This device's copy of everything, so the app works with no internet.
 class LocalDb {
   final Database _db;
 

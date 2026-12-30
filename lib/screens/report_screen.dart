@@ -6,14 +6,15 @@ import '../data/store.dart';
 import '../models.dart';
 import '../services/rent_pdf.dart';
 import '../sheets/month_sheet.dart';
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
 import '../widgets/hero_card.dart';
 import '../widgets/parts.dart';
 import '../widgets/tenant_parts.dart';
+import 'document_screen.dart';
 import 'home_shell.dart';
-import 'tenant_screen.dart' show sharePdf;
 
 /// A year of rent: the total, each month, each building, each tenant.
 class ReportScreen extends StatefulWidget {
@@ -38,8 +39,7 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<Store>();
     if (s.books.isEmpty) {
-      return ListView(
-        padding: Gap.pagePadding,
+      return PageList(
         children: const [
           TabTitle('রিপোর্ট', 'বছরে কত উঠল, কার কত বাকি।'),
           Empty(
@@ -89,63 +89,90 @@ class _ReportScreenState extends State<ReportScreen> {
       groups[p] = (groups[p] ?? 0) + sum(rows.values, (r) => r.paid);
     }
 
-    return ListView(
-      padding: Gap.pagePadding,
+    final yearRow = MonthRow(
+      '${bn(_year)} সাল',
+      onBack: at <= 0 ? null : () => _go(years[at - 1]),
+      onNext: at < 0 || at >= years.length - 1
+          ? null
+          : () => _go(years[at + 1]),
+    );
+    final total = HeroCard(
+      label: 'এ বছরের ভাড়া আদায়',
+      amount: paid,
       children: [
-        const TabTitle('রিপোর্ট', 'বছরে কত উঠল, কার কত বাকি।'),
-        MonthRow(
-          '${bn(_year)} সাল',
-          onBack: at <= 0 ? null : () => _go(years[at - 1]),
-          onNext: at < 0 || at >= years.length - 1
-              ? null
-              : () => _go(years[at + 1]),
-        ),
         const SizedBox(height: 12),
-        HeroCard(
-          label: 'এ বছরের ভাড়া আদায়',
-          amount: paid,
+        Row(
           children: [
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: Figure('প্রাপ্য', tk(due))),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Figure(
-                    'বাকি',
-                    tk(left),
-                    color: left > 0 ? AppColors.red : AppColors.ink,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: Figure('হাতে অগ্রিম', tk(credit))),
-              ],
+            Expanded(child: Figure('প্রাপ্য', tk(due))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Figure(
+                'বাকি',
+                tk(left),
+                color: left > 0 ? AppColors.red : AppColors.ink,
+              ),
             ),
-            const SizedBox(height: 12),
-            Txt.sub(
-              'হাতে এসেছে ${tk(cash)}: নগদ ভাড়া আর জমা অগ্রিম, শুরুর জামানত বাদে।',
-              size: AppText.label,
-              color: AppColors.ink2,
-              height: 1.4,
-            ),
+            const SizedBox(width: 8),
+            Expanded(child: Figure('হাতে অগ্রিম', tk(credit))),
           ],
         ),
-        const SectionTitle('মাসে মাসে আদায়'),
-        _MonthBars(
-          values: {
-            for (final (m, rows) in monthRows) m: sum(rows, (r) => r.paid),
-          },
-          months: months,
-          at: _month ?? (_year == cur.substring(0, 4) ? cur : months.last),
-          onTap: (m) => setState(() => _month = m),
+        const SizedBox(height: 12),
+        Txt.sub(
+          'হাতে এসেছে ${tk(cash)}: নগদ ভাড়া আর জমা অগ্রিম, শুরুর জামানত বাদে।',
+          size: AppText.label,
+          color: AppColors.ink2,
+          height: 1.4,
         ),
+      ],
+    );
+    final bars = _MonthBars(
+      values: {for (final (m, rows) in monthRows) m: sum(rows, (r) => r.paid)},
+      months: months,
+      at: _month ?? (_year == cur.substring(0, 4) ? cur : months.last),
+      onTap: (m) => setState(() => _month = m),
+    );
+
+    return PageList(
+      width: 1080,
+      children: [
+        TabTitle(
+          'রিপোর্ট',
+          'বছরে কত উঠল, কার কত বাকি।',
+          action: isDesktop ? SizedBox(width: 240, child: yearRow) : null,
+        ),
+        if (isDesktop)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: total),
+              const SizedBox(width: 40),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SectionTitle('মাসে মাসে আদায়', first: true),
+                    bars,
+                  ],
+                ),
+              ),
+            ],
+          )
+        else ...[
+          yearRow,
+          const SizedBox(height: 12),
+          total,
+          const SectionTitle('মাসে মাসে আদায়'),
+          bars,
+        ],
         const SectionTitle('মাস × ভাড়াটিয়া', count: 'ঘরে চাপলে বিস্তারিত'),
         AppCard(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _matrix(context, byBook, months),
+              isDesktop
+                  ? _wideMatrix(context, byBook, months)
+                  : _matrix(context, byBook, months),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
@@ -206,8 +233,9 @@ class _ReportScreenState extends State<ReportScreen> {
                     color: AppColors.ink3,
                   ),
                 ),
-                onTap: () => sharePdf(
+                onTap: () => openPdf(
                   context,
+                  'ভাড়া আদায় ${mLabel(m)}',
                   'bhara-$m.pdf',
                   () => monthPdf(_pages(s, s.books), m, s.today),
                 ),
@@ -221,8 +249,9 @@ class _ReportScreenState extends State<ReportScreen> {
           kind: ButtonKind.soft,
           onTap: s.active.isEmpty
               ? null
-              : () => sharePdf(
+              : () => openPdf(
                   context,
+                  'সবার খতিয়ান',
                   'khatian-shobar.pdf',
                   () => statementPdf(_pages(s, s.active), s.today),
                 ),
@@ -308,15 +337,55 @@ class _ReportScreenState extends State<ReportScreen> {
     );
   }
 
+  /// Every month of the year at once, for a window.
+  Widget _wideMatrix(
+    BuildContext context,
+    Map<Book, Map<String, RentRow>> byBook,
+    List<String> months,
+  ) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            const SizedBox(width: 180),
+            for (final m in months)
+              Expanded(
+                child: Txt.sub(mShort(m), align: TextAlign.center, maxLines: 1),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        for (final MapEntry(key: b, value: rows) in byBook.entries)
+          Row(
+            children: [
+              SizedBox(
+                width: 180,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Txt(b.tenant.name, maxLines: 1),
+                    Txt.sub(b.tenant.unit, maxLines: 1),
+                  ],
+                ),
+              ),
+              for (final m in months)
+                Expanded(child: _cell(context, b, m, rows[m])),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _cell(BuildContext context, Book b, String month, RentRow? r) {
-    if (r == null) return const SizedBox(width: 36, height: 42);
+    final (width, height) = isDesktop ? (null, 44.0) : (36.0, 42.0);
+    if (r == null) return SizedBox(width: width, height: height);
     final (text, icon, bg, fg) = statusLook(r.status);
-    return Tap(
+    final cell = Tap(
       onTap: () => openMonthSheet(context, b.id, month),
       label: '${b.tenant.name}, ${mLabel(month)}, $text',
       child: SizedBox(
-        width: 36,
-        height: 42,
+        width: width,
+        height: height,
         child: Center(
           child: Container(
             width: 30,
@@ -330,6 +399,14 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
       ),
     );
+    return isDesktop
+        ? Tooltip(
+            message:
+                '${mLabel(month)}: $text, ${tk(r.due > 0 ? r.due : r.paid)}',
+            excludeFromSemantics: true,
+            child: cell,
+          )
+        : cell;
   }
 }
 
@@ -375,7 +452,7 @@ class _MonthBars extends StatelessWidget {
                           child: Align(
                             alignment: Alignment.bottomCenter,
                             child: Container(
-                              width: 14,
+                              width: isDesktop ? 20 : 14,
                               height: (values[m] ?? 0) > 0
                                   ? 6 + (height - 6) * values[m]! / top
                                   : 3,

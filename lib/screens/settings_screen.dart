@@ -7,6 +7,7 @@ import '../data/session.dart';
 import '../data/store.dart';
 import '../services/reminder.dart';
 import '../sheets/charge_sheet.dart';
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../widgets/code_field.dart';
@@ -83,7 +84,7 @@ class SettingsScreen extends StatelessWidget {
       context,
       (_) => _PinForm(
         title: 'পিন বদলান',
-        detail: 'অন্য ফোনে লগইন থাকলে সেগুলো বেরিয়ে যাবে।',
+        detail: 'অন্য ডিভাইসে লগইন থাকলে সেগুলো বেরিয়ে যাবে।',
         action: 'পিন বদলান',
         askNew: true,
         submit: session.changePin,
@@ -103,8 +104,12 @@ class SettingsScreen extends StatelessWidget {
       showToast(messenger, 'ফোনের সেটিং থেকে নোটিফিকেশনের অনুমতি দিন');
       return;
     }
+    final planned = await Reminder.plan(on: on, dueDay: s.dueDay);
+    if (isDesktop && !planned) {
+      showToast(messenger, 'উইন্ডোজে নোটিফিকেশন চালু করা যায়নি');
+      return;
+    }
     await s.setReminding(on);
-    await Reminder.plan(on: on, dueDay: s.dueDay);
   }
 
   Future<bool> _allowed() async {
@@ -122,8 +127,8 @@ class SettingsScreen extends StatelessWidget {
     final account = context.watch<Session>().account;
     final when = s.syncedAt;
     final syncing = s.status == SyncStatus.syncing;
-    return ListView(
-      padding: Gap.pagePadding,
+    return PageList(
+      width: 640,
       children: [
         TabTitle('সেটিং', bn(account?.phone ?? '')),
         const Txt.b('ভাড়ার দিন', size: AppText.section),
@@ -137,7 +142,9 @@ class SettingsScreen extends StatelessWidget {
             ),
             SwitchRow(
               'মনে করিয়ে দিন',
-              detail: 'ওই দিন সকাল ৯টার দিকে নোটিফিকেশন',
+              detail: isDesktop
+                  ? 'ওই দিন সকাল ৯টার দিকে এই কম্পিউটারে নোটিফিকেশন'
+                  : 'ওই দিন সকাল ৯টার দিকে নোটিফিকেশন',
               on: s.reminding,
               onChanged: (v) => _remind(context, s, v),
             ),
@@ -231,7 +238,8 @@ class SettingsScreen extends StatelessWidget {
                 tone: Tone.warn,
                 icon: LucideIcons.triangleAlert,
                 title: '${bn(s.refused)}টি তথ্য সার্ভার নেয়নি',
-                detail: 'তথ্যগুলো ফোনে আছে। অ্যাপ আপডেট করে আবার পাঠান।',
+                detail:
+                    'তথ্যগুলো এই ${isDesktop ? 'কম্পিউটারে' : 'ফোনে'} আছে। অ্যাপ আপডেট করে আবার পাঠান।',
               ),
               const SizedBox(height: 8),
               AppButton(
@@ -354,7 +362,7 @@ class _ResetFormState extends State<_ResetForm> {
     const SizedBox(height: 6),
     const Txt(
       'আপনার সব ভবন, ভাড়াটিয়া, ভাড়ার হিসাব, চার্জ আর নথি মুছে গিয়ে অ্যাপ '
-      'একদম নতুনের মতো হয়ে যাবে। এই নম্বরে লগইন করা অন্য ফোন থেকেও মুছবে। '
+      'একদম নতুনের মতো হয়ে যাবে। এই নম্বরে লগইন করা অন্য ডিভাইস থেকেও মুছবে। '
       'আর ফেরানো যাবে না।',
       color: AppColors.ink2,
       height: 1.45,
@@ -490,7 +498,7 @@ class _PinFormState extends State<_PinForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Txt.b(widget.title, size: AppText.display),
+      SheetTitle(widget.title),
       const SizedBox(height: 6),
       Txt(widget.detail, color: AppColors.ink2, height: 1.45),
       const SizedBox(height: 16),

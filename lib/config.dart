@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 /// Where core-api runs. A release build must be given one:
-/// `flutter build apk --dart-define=API_URL=https://api.example.com`
+/// `flutter build apk --dart-define=API_URL=https://api.example.com`,
+/// and the same for `flutter build windows`.
 const _apiUrl = String.fromEnvironment('API_URL');
 
 String get apiUrl {

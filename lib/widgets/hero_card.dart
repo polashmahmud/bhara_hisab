@@ -23,6 +23,9 @@ class HeroCard extends StatelessWidget {
   final List<Widget> children;
   final List<Widget> stub;
 
+  /// Smaller, for over the list beside a tenant.
+  final bool compact;
+
   const HeroCard({
     super.key,
     this.tone = HeroTone.even,
@@ -33,6 +36,7 @@ class HeroCard extends StatelessWidget {
     this.corner,
     this.children = const [],
     this.stub = const [],
+    this.compact = false,
   });
 
   @override
@@ -52,7 +56,9 @@ class HeroCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+                padding: compact
+                    ? const EdgeInsets.fromLTRB(18, 14, 18, 16)
+                    : const EdgeInsets.fromLTRB(22, 20, 22, 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -65,13 +71,21 @@ class HeroCard extends StatelessWidget {
                             children: [
                               Txt(label, color: AppColors.ink2),
                               if (amount case final v?)
-                                BigMoney(v, color: ink)
+                                BigMoney(
+                                  v,
+                                  color: ink,
+                                  size: compact
+                                      ? AppText.pageTitle
+                                      : AppText.hero,
+                                )
                               else if (title != null)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 4),
                                   child: Txt.b(
                                     title!,
-                                    size: AppText.pageTitle,
+                                    size: compact
+                                        ? AppText.display
+                                        : AppText.pageTitle,
                                     color: ink,
                                     height: 1.25,
                                   ),

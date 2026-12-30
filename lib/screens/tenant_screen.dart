@@ -1,8 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
 import '../data/store.dart';
@@ -18,6 +15,7 @@ import '../sheets/move_out_sheet.dart';
 import '../sheets/pay_sheet.dart';
 import '../sheets/reading_sheet.dart';
 import '../sheets/rent_change_sheet.dart';
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
@@ -28,7 +26,8 @@ import 'document_screen.dart';
 import 'tenant_form.dart';
 import 'tenants_screen.dart';
 
-/// Everything about one tenant.
+/// Everything about one tenant: a page of its own on a phone, beside the list
+/// in a window.
 class TenantScreen extends StatefulWidget {
   final String tenantId;
 
@@ -45,9 +44,9 @@ class _TenantScreenState extends State<TenantScreen> {
   /// The ledger, the money around it, or who they are.
   int _view = 0;
 
-  Future<void> _delete(Store s, Tenant t) async {
+  Future<void> _delete(Tenant t) async {
     final nav = Navigator.of(context);
-    if (await deleteTenants(context, {t.id})) nav.pop();
+    if (await deleteTenants(context, {t.id}) && !isDesktop) nav.pop();
   }
 
   Future<void> _drop(String type, String id, String done) async {
@@ -62,9 +61,10 @@ class _TenantScreenState extends State<TenantScreen> {
     final s = context.watch<Store>();
     final b = s.book(widget.tenantId);
     if (b == null) {
-      return const SubPage(
+      return SubPage(
         title: 'ভাড়াটিয়া',
-        children: [EmptyLine('এই ভাড়াটিয়া আর নেই')],
+        back: !isDesktop,
+        children: const [EmptyLine('এই ভাড়াটিয়া আর নেই')],
       );
     }
     final t = b.tenant;
@@ -78,100 +78,152 @@ class _TenantScreenState extends State<TenantScreen> {
         if (!r.opening)
           for (final c in b.unread(r.month)) (r.month, c),
     ];
-    return SubPage(
-      title: t.name,
-      subtitle: flatOf(s, t),
-      action: IconTap(
-        LucideIcons.pencil,
-        key: const ValueKey('edit_tenant'),
-        label: 'এডিট করুন',
-        onTap: () => openPage(context, TenantForm(edit: t)),
-      ),
-      children: [
-        HeroCard(
-          tone: due <= 0
-              ? HeroTone.clear
-              : now.months > 1 || dayOf(s.today) > s.dueDay
-              ? HeroTone.owe
-              : HeroTone.even,
-          label: due > 0 ? 'মোট বাকি' : now.text,
-          amount: due > 0 ? due : null,
-          title: 'কিছু বাকি নেই',
-          detail: [
-            if (due > 0) now.text,
-            'মাসে ${tk(b.rentFor(cur))}',
-            if (b.credit > 0) 'অগ্রিম ${tk(b.credit)}',
-          ].join(' · '),
-          corner: TenantAvatar(t, size: 48),
-          stub: [
-            if (payable != null)
-              AppButton(
-                due > 0 ? 'ভাড়া আদায়' : 'আগাম ভাড়া',
-                key: const ValueKey('pay'),
-                small: true,
-                onTap: () => openPaySheet(context, b.id),
-              ),
-            AppButton(
-              'মেসেজ',
-              small: true,
-              kind: ButtonKind.onTint,
-              onTap: () => openMessageSheet(
-                context,
-                b.id,
-                b.owed(cur).firstOrNull?.month ?? b.lastMonth(cur),
-              ),
-            ),
-            if (t.phone.isNotEmpty)
-              AppButton(
-                'কল',
-                small: true,
-                kind: ButtonKind.onTint,
-                onTap: () => call(context, t.phone),
-              ),
-          ],
+    return LayoutBuilder(
+      builder: (context, box) {
+        // In a window with room for it, the ledger and the rest go side by side.
+        final wide = isDesktop && box.maxWidth >= 1000;
+        final side = _view == 0 ? 1 : _view;
+        return SubPage(
+          back: !isDesktop,
+          width: wide ? 1160 : 720,
+          title: t.name,
+          subtitle: flatOf(s, t),
+          action: IconTap(
+            LucideIcons.pencil,
+            key: const ValueKey('edit_tenant'),
+            label: 'এডিট করুন',
+            onTap: () => openPage(context, TenantForm(edit: t)),
+          ),
           children: [
-            if (!t.active || t.leaseEnd != null)
+            HeroCard(
+              tone: due <= 0
+                  ? HeroTone.clear
+                  : now.months > 1 || dayOf(s.today) > s.dueDay
+                  ? HeroTone.owe
+                  : HeroTone.even,
+              label: due > 0 ? 'মোট বাকি' : now.text,
+              amount: due > 0 ? due : null,
+              title: 'কিছু বাকি নেই',
+              detail: [
+                if (due > 0) now.text,
+                'মাসে ${tk(b.rentFor(cur))}',
+                if (b.credit > 0) 'অগ্রিম ${tk(b.credit)}',
+              ].join(' · '),
+              corner: TenantAvatar(t, size: 48),
+              stub: [
+                if (payable != null)
+                  AppButton(
+                    due > 0 ? 'ভাড়া আদায়' : 'আগাম ভাড়া',
+                    key: const ValueKey('pay'),
+                    small: true,
+                    onTap: () => openPaySheet(context, b.id),
+                  ),
+                AppButton(
+                  'মেসেজ',
+                  small: true,
+                  kind: ButtonKind.onTint,
+                  onTap: () => openMessageSheet(
+                    context,
+                    b.id,
+                    b.owed(cur).firstOrNull?.month ?? b.lastMonth(cur),
+                  ),
+                ),
+                if (t.phone.isNotEmpty)
+                  isDesktop
+                      ? AppButton(
+                          bn(t.phone),
+                          icon: LucideIcons.copy,
+                          small: true,
+                          kind: ButtonKind.onTint,
+                          onTap: () =>
+                              copyText(context, t.phone, 'নম্বর কপি হয়েছে'),
+                        )
+                      : AppButton(
+                          'কল',
+                          small: true,
+                          kind: ButtonKind.onTint,
+                          onTap: () => call(context, t.phone),
+                        ),
+              ],
+              children: [
+                if (!t.active || t.leaseEnd != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (!t.active) Pill('${dmy(t.leftDate!)} চলে গেছেন'),
+                        if (t.leaseEnd case final end? when t.active)
+                          _expiry('চুক্তি', end, s.today),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            for (final (month, c) in unread.reversed.take(3))
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (!t.active) Pill('${dmy(t.leftDate!)} চলে গেছেন'),
-                    if (t.leaseEnd case final end? when t.active)
-                      _expiry('চুক্তি', end, s.today),
-                  ],
+                child: Tap(
+                  key: ValueKey('unread_${c.id}_$month'),
+                  onTap: () => openReadingSheet(context, b.id, c, month),
+                  child: NoteBox(
+                    tone: Tone.warn,
+                    icon: LucideIcons.gauge,
+                    title: '${mLabel(month)}: ${c.info.name} রিডিং বাকি',
+                    detail: 'রিডিং দিলে বিলটি ভাড়ার সাথে যোগ হবে। চাপুন।',
+                  ),
                 ),
               ),
-          ],
-        ),
-        for (final (month, c) in unread.reversed.take(3))
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Tap(
-              key: ValueKey('unread_${c.id}_$month'),
-              onTap: () => openReadingSheet(context, b.id, c, month),
-              child: NoteBox(
-                tone: Tone.warn,
-                icon: LucideIcons.gauge,
-                title: '${mLabel(month)}: ${c.info.name} রিডিং বাকি',
-                detail: 'রিডিং দিলে বিলটি ভাড়ার সাথে যোগ হবে। চাপুন।',
+            const SizedBox(height: 20),
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SectionTitle('খতিয়ান', first: true),
+                        ..._ledger(s, b, rows),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 56),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextTabs(
+                          const ['টাকা', 'তথ্য'],
+                          side - 1,
+                          (i) => setState(() => _view = i + 1),
+                        ),
+                        const SizedBox(height: 8),
+                        ...side == 1 ? _money(b) : _about(s, b),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              TextTabs(
+                const ['খতিয়ান', 'টাকা', 'তথ্য'],
+                _view,
+                (i) => setState(() => _view = i),
               ),
-            ),
-          ),
-        const SizedBox(height: 20),
-        TextTabs(
-          const ['খতিয়ান', 'টাকা', 'তথ্য'],
-          _view,
-          (i) => setState(() => _view = i),
-        ),
-        const SizedBox(height: 8),
-        ...switch (_view) {
-          0 => _ledger(s, b, rows),
-          1 => _money(b),
-          _ => _about(s, b),
-        },
-      ],
+              const SizedBox(height: 8),
+              ...switch (_view) {
+                0 => _ledger(s, b, rows),
+                1 => _money(b),
+                _ => _about(s, b),
+              },
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -192,8 +244,9 @@ class _TenantScreenState extends State<TenantScreen> {
       'খতিয়ান PDF',
       icon: LucideIcons.fileText,
       kind: ButtonKind.soft,
-      onTap: () => sharePdf(
+      onTap: () => openPdf(
         context,
+        'খতিয়ান ${b.tenant.name}',
         'khatian.pdf',
         () => statementPdf([
           (book: b, building: s.property(b.tenant.propertyId)?.name),
@@ -285,7 +338,8 @@ class _TenantScreenState extends State<TenantScreen> {
     else
       for (final d in b.documents)
         Tap(
-          onTap: () => openPage(context, DocumentScreen(d)),
+          wash: true,
+          onTap: () => openDocument(context, d),
           child: _Line(
             icon: d.isPdf ? LucideIcons.fileText : LucideIcons.image,
             title: d.name,
@@ -322,7 +376,7 @@ class _TenantScreenState extends State<TenantScreen> {
     AppButton(
       'ভাড়াটিয়া মুছুন',
       kind: ButtonKind.danger,
-      onTap: () => _delete(s, b.tenant),
+      onTap: () => _delete(b.tenant),
     ),
   ];
 
@@ -403,25 +457,12 @@ class _TenantScreenState extends State<TenantScreen> {
       ),
       ('নোট', t.note),
     ].where((f) => f.$2.isNotEmpty);
+    final list = RowList(rows: [for (final (k, v) in facts) Fact(k, v)]);
     return [
       const SectionTitle('পরিচয়', first: true),
-      RowList(rows: [for (final (k, v) in facts) Fact(k, v)]),
+      // To copy a number or an address from.
+      isDesktop ? SelectionArea(child: list) : list,
     ];
-  }
-}
-
-/// Makes a PDF and opens the phone's share sheet.
-Future<void> sharePdf(
-  BuildContext context,
-  String name,
-  Future<Uint8List> Function() make,
-) async {
-  final messenger = ScaffoldMessenger.of(context);
-  try {
-    await Printing.sharePdf(bytes: await make(), filename: name);
-  } catch (e) {
-    debugPrint('pdf: $e');
-    showToast(messenger, 'PDF তৈরি করা যায়নি');
   }
 }
 

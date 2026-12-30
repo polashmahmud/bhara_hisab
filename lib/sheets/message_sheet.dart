@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/store.dart';
 import '../models.dart';
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../services/contact.dart';
@@ -76,13 +77,15 @@ class _MessageFormState extends State<_MessageForm> {
             onTap: () => sendWhatsApp(context, phone, _text.text),
           ),
           const SizedBox(height: 8),
-          AppButton(
-            'এসএমএসে পাঠান',
-            icon: LucideIcons.send,
-            kind: ButtonKind.soft,
-            onTap: () => sendSms(context, phone, _text.text),
-          ),
-          const SizedBox(height: 8),
+          if (!isDesktop) ...[
+            AppButton(
+              'এসএমএসে পাঠান',
+              icon: LucideIcons.send,
+              kind: ButtonKind.soft,
+              onTap: () => sendSms(context, phone, _text.text),
+            ),
+            const SizedBox(height: 8),
+          ],
         ],
         AppButton(
           'কপি করুন',

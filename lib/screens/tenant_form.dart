@@ -7,14 +7,17 @@ import 'package:provider/provider.dart';
 
 import '../data/store.dart';
 import '../models.dart';
+import '../services/pictures.dart';
 import '../sheets/charge_sheet.dart';
 import '../sheets/property_sheet.dart';
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
 import '../widgets/hero_card.dart';
 import '../widgets/parts.dart';
 import '../widgets/tenant_parts.dart';
+import 'desktop_shell.dart';
 
 /// Adds a tenant one step at a time, or edits one on a single page.
 class TenantForm extends StatefulWidget {
@@ -84,6 +87,7 @@ class _TenantFormState extends State<TenantForm> {
   static const _steps = ['পরিচয়', 'ফ্ল্যাট', 'ভাড়া', 'চার্জ'];
   int _step = 0;
   final _scroll = ScrollController();
+  final _keys = FocusNode();
 
   /// A building, or none, has been chosen: its flats can be shown.
   late bool _placed =
@@ -100,6 +104,7 @@ class _TenantFormState extends State<TenantForm> {
   @override
   void dispose() {
     _scroll.dispose();
+    _keys.dispose();
     for (final c in [
       _name,
       _phone,
@@ -173,7 +178,12 @@ class _TenantFormState extends State<TenantForm> {
 
   /// Opens a step, or the first one before it that still lacks something.
   void _go(int to) {
-    FocusScope.of(context).unfocus();
+    if (isDesktop) {
+      // So that Enter goes on to the step after.
+      _keys.requestFocus();
+    } else {
+      FocusScope.of(context).unfocus();
+    }
     final t = _read();
     var step = to;
     String? error;
@@ -202,6 +212,8 @@ class _TenantFormState extends State<TenantForm> {
     }
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
+    // Only in a window, and not during the first steps.
+    final home = context.read<HomeNav?>();
     await _store.saveTenant(
       t,
       charges: [
@@ -210,6 +222,7 @@ class _TenantFormState extends State<TenantForm> {
       ],
     );
     nav.pop();
+    home?.select(t.id);
     showToast(
       messenger,
       _old == null ? '${t.name} যোগ হয়েছেন' : 'পরিবর্তন রাখা হয়েছে',
@@ -218,13 +231,18 @@ class _TenantFormState extends State<TenantForm> {
 
   Future<void> _pickPhoto() async {
     final messenger = ScaffoldMessenger.of(context);
-    final from = await askImageSource(context, canRemove: _photo != null);
-    if (from == null) return;
-    if (from.remove) {
-      setState(() => _photo = null);
-      return;
+    final Uint8List? bytes;
+    if (isDesktop) {
+      bytes = await pickPicture(messenger, side: 800);
+    } else {
+      final from = await askImageSource(context, canRemove: _photo != null);
+      if (from == null) return;
+      if (from.remove) {
+        setState(() => _photo = null);
+        return;
+      }
+      bytes = await takeImage(messenger, from.source!, side: 800);
     }
-    final bytes = await takeImage(messenger, from.source!, side: 800);
     if (bytes == null) return;
     final id = await _store.addFile(bytes);
     if (mounted) setState(() => _photo = id);
@@ -278,6 +296,7 @@ class _TenantFormState extends State<TenantForm> {
       child: SubPage(
         title: 'নতুন ভাড়াটিয়া',
         controller: _scroll,
+        focusNode: _keys,
         top: _StepTabs(_steps, _step, _go),
         footer: Column(
           mainAxisSize: MainAxisSize.min,
@@ -382,8 +401,8 @@ class _TenantFormState extends State<TenantForm> {
                   color: AppColors.soft,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  LucideIcons.camera,
+                child: Icon(
+                  isDesktop ? LucideIcons.imagePlus : LucideIcons.camera,
                   size: 30,
                   color: AppColors.ink2,
                 ),
@@ -392,13 +411,21 @@ class _TenantFormState extends State<TenantForm> {
               TenantAvatar(_read(), size: 92),
             const SizedBox(height: 8),
             Txt(
-              _photo == null ? 'ছবি তুলুন' : 'ছবি বদলান',
+              _photo != null
+                  ? 'ছবি বদলান'
+                  : isDesktop
+                  ? 'ছবি দিন'
+                  : 'ছবি তুলুন',
               color: AppColors.green,
             ),
           ],
         ),
       ),
     ),
+    if (isDesktop && _photo != null)
+      Center(
+        child: LinkText('ছবি সরান', onTap: () => setState(() => _photo = null)),
+      ),
     const SizedBox(height: 16),
     RowList(
       rows: [
@@ -726,7 +753,7 @@ class _StepTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+    padding: EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 4),
     child: Row(
       children: [
         for (final (i, name) in names.indexed) ...[

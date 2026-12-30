@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'api.dart';
 
-/// Tenants' photos and papers, kept on the phone after the first look so they
+/// Tenants' photos and papers, kept on this device after the first look so they
 /// open with no internet.
 class FileBox {
   final Directory _dir;
@@ -43,7 +43,7 @@ class FileBox {
     return _at(id);
   }
 
-  /// False when the file is no longer on this phone to send.
+  /// False when the file is no longer here to send.
   Future<bool> upload(String id) async {
     if (!await _at(id).exists()) return false;
     await _api.upload('rent/files/$id', id, await _at(id).readAsBytes());

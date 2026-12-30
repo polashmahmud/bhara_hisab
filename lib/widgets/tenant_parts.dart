@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../data/store.dart';
 import '../models.dart';
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
@@ -249,7 +250,7 @@ class LedgerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final row = Container(
-      constraints: const BoxConstraints(minHeight: 60),
+      constraints: BoxConstraints(minHeight: isDesktop ? 56 : 60),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
@@ -301,7 +302,7 @@ class LedgerRow extends StatelessWidget {
         ],
       ),
     );
-    return onTap == null ? row : Tap(onTap: onTap, child: row);
+    return onTap == null ? row : Tap(onTap: onTap, wash: true, child: row);
   }
 }
 
@@ -473,7 +474,7 @@ class SheetHead extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Txt.b(title, size: AppText.display),
+        SheetTitle(title),
         const SizedBox(height: 4),
         Txt(detail, color: AppColors.ink2, height: 1.4),
       ],

@@ -5,12 +5,14 @@ import 'package:provider/provider.dart';
 import '../data/store.dart';
 import '../models.dart';
 import '../sheets/property_sheet.dart';
+import '../platform.dart';
 import '../theme.dart';
 import '../util/fmt.dart';
 import '../util/rent_calc.dart';
 import '../widgets/hero_card.dart';
 import '../widgets/parts.dart';
 import '../widgets/tenant_parts.dart';
+import 'desktop_shell.dart';
 import 'home_shell.dart';
 import 'tenant_form.dart';
 import 'tenant_screen.dart';
@@ -22,10 +24,22 @@ class BuildingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Store>();
-    return ListView(
-      padding: Gap.pagePadding,
+    final add = AppButton(
+      'ভবন যোগ করুন',
+      key: const ValueKey('add_property'),
+      icon: LucideIcons.plus,
+      small: isDesktop,
+      kind: isDesktop ? ButtonKind.primary : ButtonKind.soft,
+      onTap: () => openPropertySheet(context),
+    );
+    return PageList(
+      width: 1080,
       children: [
-        const TabTitle('ভবন', 'কোন ফ্ল্যাটে কে আছেন, কোনটি খালি।'),
+        TabTitle(
+          'ভবন',
+          'কোন ফ্ল্যাটে কে আছেন, কোনটি খালি।',
+          action: isDesktop && s.properties.isNotEmpty ? add : null,
+        ),
         if (s.properties.isEmpty)
           Empty(
             title: 'এখনো কোনো ভবন নেই',
@@ -45,13 +59,7 @@ class BuildingsScreen extends StatelessWidget {
             _Building(p),
             const SizedBox(height: 32),
           ],
-          AppButton(
-            'ভবন যোগ করুন',
-            key: const ValueKey('add_property'),
-            icon: LucideIcons.plus,
-            kind: ButtonKind.soft,
-            onTap: () => openPropertySheet(context),
-          ),
+          if (!isDesktop) add,
         ],
       ],
     );
@@ -83,6 +91,7 @@ class _Building extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Tap(
+          wash: true,
           key: ValueKey('building_${property.id}'),
           label: '${property.name} এডিট করুন',
           onTap: () => openPropertySheet(context, edit: property),
@@ -115,7 +124,11 @@ class _Building extends StatelessWidget {
         LayoutBuilder(
           builder: (context, box) {
             const gap = 8.0;
-            final across = box.maxWidth >= 560 ? 5 : 3;
+            final across = isDesktop
+                ? (box.maxWidth / 160).floor()
+                : box.maxWidth >= 560
+                ? 5
+                : 3;
             final width = (box.maxWidth - gap * (across - 1)) / across;
             return Wrap(
               spacing: gap,
@@ -141,8 +154,9 @@ class _Building extends StatelessWidget {
                         unit: u,
                         tenant: b.tenant.name,
                         owes: b.due(cur) > 0,
-                        onTap: () =>
-                            openPage(context, TenantScreen(tenantId: b.id)),
+                        onTap: () => isDesktop
+                            ? context.read<HomeNav>().openTenant(b.id)
+                            : openPage(context, TenantScreen(tenantId: b.id)),
                       ),
               ],
             );

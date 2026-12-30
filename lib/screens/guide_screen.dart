@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../platform.dart';
 import '../theme.dart';
 import '../widgets/guide_parts.dart';
 import '../widgets/parts.dart';
+import '../widgets/tenant_parts.dart';
 
 /// How to do each everyday job, one card a job.
 class GuideScreen extends StatelessWidget {
@@ -69,6 +71,8 @@ class GuideScreen extends StatelessWidget {
       for (final (icon, title, steps) in _jobs)
         _Job(icon, title, NumberedSteps(steps)),
       const _Job(LucideIcons.receiptText, 'চার্জ টেমপ্লেট', TemplateHelp()),
+      if (isDesktop)
+        const _Job(LucideIcons.keyboard, 'কিবোর্ড ও মাউস', _Keys()),
     ],
   );
 }
@@ -97,5 +101,22 @@ class _Job extends StatelessWidget {
         body,
       ],
     ),
+  );
+}
+
+class _Keys extends StatelessWidget {
+  const _Keys();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    children: [
+      Fact('Ctrl + 1, 2, 3, 4', 'ভাড়াটিয়া, ভবন, রিপোর্ট, সেটিং'),
+      Fact('Ctrl + N', 'নতুন ভাড়াটিয়া'),
+      Fact('Ctrl + F', 'ভাড়াটিয়া খুঁজুন'),
+      Fact('F5', 'সার্ভারের সাথে মিলিয়ে নিন'),
+      Fact('Enter', 'ফর্মের মূল বাটন'),
+      Fact('Esc', 'বন্ধ করুন বা ফিরুন'),
+      Fact('ভাড়াটিয়ার নামে ডান ক্লিক', 'আদায়, এডিট, মুছে ফেলা'),
+    ],
   );
 }

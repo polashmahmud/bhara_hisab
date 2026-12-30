@@ -49,7 +49,7 @@ class Session extends ChangeNotifier {
   Account? account;
 
   /// The server ended this sign-in (PIN changed elsewhere, or reset). The
-  /// phone's data stays until the same person signs in again.
+  /// data here stays until the same person signs in again.
   bool expired = false;
 
   Session(this.api, this._secrets);
@@ -64,7 +64,7 @@ class Session extends ChangeNotifier {
         account = Account.fromJson(jsonDecode(saved) as Map<String, dynamic>);
       }
     } catch (e) {
-      // The phone's key store was reset: signing in again is the way out.
+      // The key that locks the token was lost: signing in again is the way out.
       debugPrint('session: $e');
       api.token = null;
     }
@@ -104,7 +104,7 @@ class Session extends ChangeNotifier {
     try {
       await api.post('auth/logout');
     } on ApiException {
-      // Offline, or already ended: leaving this phone is what matters.
+      // Offline, or already ended: leaving this device is what matters.
     }
     await _forget();
   }
