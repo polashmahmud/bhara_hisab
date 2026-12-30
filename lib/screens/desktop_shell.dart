@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -64,7 +65,8 @@ class DesktopShell extends StatefulWidget {
   State<DesktopShell> createState() => _DesktopShellState();
 }
 
-class _DesktopShellState extends State<DesktopShell> {
+class _DesktopShellState extends State<DesktopShell>
+    with WidgetsBindingObserver {
   final _nav = HomeNav();
   late final AppLifecycleListener _life;
   late final Timer _often;
@@ -85,6 +87,20 @@ class _DesktopShellState extends State<DesktopShell> {
     _life = AppLifecycleListener(onResume: _refresh);
     _often = Timer.periodic(const Duration(minutes: 5), (_) => _refresh());
     HardwareKeyboard.instance.addHandler(_onKey);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// The browser's back button: closes the page open in this part, then goes
+  /// to the first part, then leaves.
+  @override
+  Future<bool> didPopRoute() async {
+    if (!(_route?.isCurrent ?? true)) return false;
+    if (await _nav.pages[_nav.tab].currentState?.maybePop() ?? false) {
+      return true;
+    }
+    if (_nav.tab == 0) return false;
+    _nav.go(0);
+    return true;
   }
 
   void _refresh() {
@@ -101,6 +117,7 @@ class _DesktopShellState extends State<DesktopShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _often.cancel();
     _life.dispose();
@@ -118,14 +135,15 @@ class _DesktopShellState extends State<DesktopShell> {
       _nav.pages[_nav.tab].currentState?.maybePop();
       return true;
     }
-    if (key == PhysicalKeyboardKey.f5) {
+    if (!kIsWeb && key == PhysicalKeyboardKey.f5) {
       context.read<Store>().sync();
       return true;
     }
     // AltGr arrives as Ctrl and Alt together.
-    if (!keys.isControlPressed || keys.isAltPressed || keys.isShiftPressed) {
-      return false;
-    }
+    final held = keys.isControlPressed || (kIsWeb && keys.isMetaPressed);
+    if (!held || keys.isAltPressed || keys.isShiftPressed) return false;
+    // A browser keeps the others for itself.
+    if (kIsWeb && key != PhysicalKeyboardKey.keyF) return false;
     final tab = const [
       PhysicalKeyboardKey.digit1,
       PhysicalKeyboardKey.digit2,
@@ -222,7 +240,7 @@ class _Sidebar extends StatelessWidget {
             child: Semantics(
               selected: i == nav.tab,
               child: Tooltip(
-                message: 'Ctrl+${i + 1}',
+                message: kIsWeb ? '' : 'Ctrl+${i + 1}',
                 excludeFromSemantics: true,
                 child: Tap(
                   key: ValueKey('tab_$i'),
@@ -320,7 +338,7 @@ class _SyncFoot extends StatelessWidget {
     };
     final color = warn ? AppColors.amberInk : AppColors.ink2;
     return Tooltip(
-      message: 'এখনই মিলিয়ে নিন (F5)',
+      message: kIsWeb ? 'এখনই মিলিয়ে নিন' : 'এখনই মিলিয়ে নিন (F5)',
       excludeFromSemantics: true,
       child: Tap(
         key: const ValueKey('sync'),

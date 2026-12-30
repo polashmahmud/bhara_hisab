@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bhara_hisab/data/api.dart';
+import 'package:bhara_hisab/data/device_io.dart';
 import 'package:bhara_hisab/data/files.dart';
 import 'package:bhara_hisab/data/local_db.dart';
 import 'package:bhara_hisab/data/session.dart';
@@ -152,7 +153,7 @@ class Phone {
     final store = Store(
       base,
       session,
-      FileBox(Directory('${dir.path}/files'), session.api),
+      FileBox(FolderStore(Directory('${dir.path}/files')), session.api),
     );
     await store.load();
     return Phone._(session, base, store);

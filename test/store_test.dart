@@ -184,17 +184,17 @@ void main() {
       await a.store.sync();
       expect(a.store.waiting(id), isTrue);
       expect(a.store.pending, 2);
-      expect(await (await a.store.files.get(id)).readAsBytes(), bytes);
+      expect(await a.store.files.get(id), bytes);
 
       server.offline = false;
       await a.store.sync();
       expect(a.store.pending, 0);
       final b = await other();
       final got = b.store.books.single.tenant.photoId!;
-      expect(await (await b.store.files.get(got)).readAsBytes(), bytes);
+      expect(await b.store.files.get(got), bytes);
       // Once seen it opens with no internet.
       server.offline = true;
-      expect(await (await b.store.files.get(got)).readAsBytes(), bytes);
+      expect(await b.store.files.get(got), bytes);
     });
 
     test('still wait after the app is closed and opened', () async {

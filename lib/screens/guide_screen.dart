@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -110,10 +111,13 @@ class _Keys extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Column(
     children: [
-      Fact('Ctrl + 1, 2, 3, 4', 'ভাড়াটিয়া, ভবন, রিপোর্ট, সেটিং'),
-      Fact('Ctrl + N', 'নতুন ভাড়াটিয়া'),
+      // A browser keeps these for itself.
+      if (!kIsWeb) ...[
+        Fact('Ctrl + 1, 2, 3, 4', 'ভাড়াটিয়া, ভবন, রিপোর্ট, সেটিং'),
+        Fact('Ctrl + N', 'নতুন ভাড়াটিয়া'),
+        Fact('F5', 'সার্ভারের সাথে মিলিয়ে নিন'),
+      ],
       Fact('Ctrl + F', 'ভাড়াটিয়া খুঁজুন'),
-      Fact('F5', 'সার্ভারের সাথে মিলিয়ে নিন'),
       Fact('Enter', 'ফর্মের মূল বাটন'),
       Fact('Esc', 'বন্ধ করুন বা ফিরুন'),
       Fact('ভাড়াটিয়ার নামে ডান ক্লিক', 'আদায়, এডিট, মুছে ফেলা'),

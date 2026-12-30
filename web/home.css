@@ -1,0 +1,102 @@
+@font-face{font-family:"Li Ador Noirrit";src:url(assets/assets/fonts/LiAdorNoirrit-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:"Li Ador Noirrit";src:url(assets/assets/fonts/LiAdorNoirrit-Bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:light;--page:#fdfcfa;--soft:#f5f2ee;--line:#ebe7e2;--ink:#2e2926;--ink2:#6a625d;--green:#1f5c3f;--deep:#17472f;--mint:#cfe3d6}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{margin:0;background:var(--page);color:var(--ink);font:18px/1.6 "Li Ador Noirrit","Noto Sans Bengali",sans-serif;overflow-x:clip}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
+h1,h2{font-weight:400;line-height:1.2;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,40px)}
+p{text-wrap:pretty}
+.in{width:min(1160px,100% - 40px);margin-inline:auto}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:#fff;padding:10px 16px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 20px;border-radius:99px;font-size:17px;white-space:nowrap;transition:background .15s,color .15s}
+.btn:focus-visible{border-radius:99px}
+.big{min-height:54px;padding-inline:30px;font-size:19px}
+.light{background:#fff;color:var(--green);font-weight:700}.light:hover{background:var(--mint)}
+.ghost{box-shadow:inset 0 0 0 1.5px #ffffff80;color:#fff}.ghost:hover{background:#ffffff1f}
+.solid{background:var(--green);color:#fff;font-weight:700}.solid:hover{background:var(--deep)}
+.line{box-shadow:inset 0 0 0 1.5px var(--green);color:var(--green)}.line:hover{background:#e9f1ec}
+.act{display:flex;flex-wrap:wrap;gap:12px}
+.in-only,.signed .out{display:none}.signed .in-only{display:inline-flex}
+
+.top{position:sticky;top:0;z-index:5;background:var(--green);color:#fff}
+.top .in{display:flex;align-items:center;gap:32px;min-height:72px}
+.logo{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:700;white-space:nowrap}
+.logo img{border-radius:11px;box-shadow:0 0 0 1.5px #ffffff40}
+.top nav{display:flex;gap:28px;font-size:17px}
+.top nav a{padding:8px 0}.top nav a:hover{text-decoration:underline;text-underline-offset:6px}
+.enter{display:flex;gap:10px;margin-left:auto}
+
+.hero{background:linear-gradient(var(--green) 0 calc(100% - 210px),var(--page) calc(100% - 210px));color:#fff;padding-top:clamp(40px,6vw,76px)}
+.hero h1{font-size:clamp(36px,5.2vw,62px);max-width:15em}
+.hero .in>p:not(.note){font-size:clamp(18px,1.7vw,21px);max-width:34em;margin:18px 0 28px;color:#e4efe8}
+.shots{position:relative;margin-top:clamp(36px,5vw,60px);padding-right:9%}
+.wide{width:100%;border-radius:14px;box-shadow:0 0 0 1px #2e292614,0 24px 60px -20px #17472f73}
+.tall{width:260px;border-radius:26px;box-shadow:0 0 0 7px #211d1b,0 24px 50px -16px #17472f80}
+.shots .tall{position:absolute;right:0;bottom:-34px;width:21%}
+.note{margin-top:52px;font-size:15px;color:var(--ink2)}
+
+.band{padding-block:clamp(64px,8vw,112px)}
+.soft{background:var(--soft)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,7vw,96px);align-items:center}
+.row+.row{margin-top:clamp(56px,8vw,104px)}
+.row .tall{width:min(290px,78%);justify-self:center}
+.flip>img{order:-1}
+.row p,.lead{margin-top:14px;font-size:19px;color:var(--ink2);max-width:34em}
+.row ul{list-style:none;margin-top:22px;display:grid;gap:12px}
+.row li{padding-left:32px;position:relative}
+.row li::before{content:"";position:absolute;left:4px;top:.45em;width:15px;height:8px;border:solid var(--green);border-width:0 0 2.5px 2.5px;rotate:-45deg}
+.soft .wide{margin-top:36px}
+.more{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:48px}
+dt,h3{font-size:21px;font-weight:700;line-height:1.35}
+dd,.steps p{margin-top:6px;color:var(--ink2)}
+
+.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:40px}
+.steps li{counter-increment:s;border-top:2px solid var(--green);padding-top:20px}
+.steps li::before{content:counter(s,bengali);display:block;font-size:44px;line-height:1.1;color:var(--green);margin-bottom:8px}
+
+.green{background:var(--green);color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,7vw,96px)}
+.two h2{font-size:clamp(26px,2.8vw,34px)}
+.two p{margin-top:14px;color:#e4efe8}
+
+.ask{display:grid;grid-template-columns:1fr 2fr;gap:40px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:20px;padding:18px 0;font-size:20px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:10px;height:10px;margin-top:.4em;border:solid var(--green);border-width:0 2px 2px 0;rotate:45deg;transition:rotate .15s}
+details[open] summary::after{rotate:225deg}
+details p{padding:0 40px 22px 0;color:var(--ink2);max-width:38em}
+
+.last{background:var(--soft);padding-block:clamp(56px,7vw,88px)}
+.last .in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px}
+footer{padding-block:32px;color:var(--ink2);font-size:16px}
+footer .in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+footer .logo{color:var(--ink);font-size:18px}
+
+@media(max-width:860px){
+  .top nav{display:none}
+  .row,.two,.ask,.more,.steps{grid-template-columns:1fr}
+  .flip>img{order:0}
+  .more,.steps{gap:28px}
+  .hero{background:linear-gradient(var(--green) 0 calc(100% - 120px),var(--page) calc(100% - 120px))}
+}
+@media(max-width:560px){
+  .in{width:calc(100% - 32px)}
+  .top .in{min-height:64px;gap:10px}
+  .logo{font-size:18px;gap:8px}.top .logo img{width:34px;height:34px}
+  .top .ghost{display:none}
+  .top .btn{padding-inline:15px;font-size:16px}
+  .hero .btn{flex:1}
+  .shots{padding:0}
+  .shots .wide{display:none}
+  .shots .tall{position:static;width:min(270px,80%);margin-inline:auto}
+  .hero{background:linear-gradient(var(--green) 0 calc(100% - 300px),var(--page) calc(100% - 300px))}
+  .note{margin-top:28px;text-align:center}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}

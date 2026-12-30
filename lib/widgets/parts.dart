@@ -1315,9 +1315,11 @@ Future<T?> showAppSheet<T>(
   BuildContext context,
   WidgetBuilder builder, {
   bool locked = false,
-}) => isDesktop
-    ? _showDialog<T>(context, builder, locked: locked)
-    : _showBottomSheet<T>(context, builder, locked: locked);
+}) => webLayout.during(
+  isDesktop
+      ? _showDialog<T>(context, builder, locked: locked)
+      : _showBottomSheet<T>(context, builder, locked: locked),
+);
 
 /// Scrolls and rises with the keyboard.
 Future<T?> _showBottomSheet<T>(
@@ -1402,9 +1404,18 @@ class _DialogBodyState extends State<_DialogBody> {
   @override
   void initState() {
     super.initState();
-    // Ready to type in.
+    // Ready to type in: the first field, or the first button if it has none.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) FocusScope.of(context).nextFocus();
+      if (!mounted) return;
+      final scope = FocusScope.of(context);
+      final field = scope.traversalDescendants
+          .where(
+            (n) =>
+                n.context?.findAncestorWidgetOfExactType<EditableText>() !=
+                null,
+          )
+          .firstOrNull;
+      field == null ? scope.nextFocus() : field.requestFocus();
     });
   }
 
@@ -1524,15 +1535,16 @@ Future<void> copyText(BuildContext context, String text, String done) async {
   showToast(messenger, done);
 }
 
-Future<void> openPage(BuildContext context, Widget page) =>
-    Navigator.of(context).push<void>(
-      isDesktop
-          ? PageRouteBuilder(
-              transitionDuration: motion(context, tapDuration),
-              reverseTransitionDuration: motion(context, tapDuration),
-              pageBuilder: (_, _, _) => page,
-              transitionsBuilder: (_, a, _, child) =>
-                  FadeTransition(opacity: a, child: child),
-            )
-          : MaterialPageRoute(builder: (_) => page),
-    );
+Future<void> openPage(BuildContext context, Widget page) => webLayout.during(
+  Navigator.of(context).push<void>(
+    isDesktop
+        ? PageRouteBuilder(
+            transitionDuration: motion(context, tapDuration),
+            reverseTransitionDuration: motion(context, tapDuration),
+            pageBuilder: (_, _, _) => page,
+            transitionsBuilder: (_, a, _, child) =>
+                FadeTransition(opacity: a, child: child),
+          )
+        : MaterialPageRoute(builder: (_) => page),
+  ),
+);

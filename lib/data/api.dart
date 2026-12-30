@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -85,12 +84,8 @@ class Api {
         0,
         'সার্ভার সাড়া দিচ্ছে না। একটু পরে চেষ্টা করুন।',
       );
-    } on SocketException {
-      throw const ApiException(
-        0,
-        'সার্ভারে যাওয়া যাচ্ছে না। ইন্টারনেট দেখুন।',
-      );
-    } on http.ClientException {
+    } on Exception {
+      // Each platform has its own for a connection that failed.
       throw const ApiException(
         0,
         'সার্ভারে যাওয়া যাচ্ছে না। ইন্টারনেট দেখুন।',

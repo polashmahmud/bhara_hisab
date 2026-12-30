@@ -1,7 +1,5 @@
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:printing/printing.dart';
@@ -25,7 +23,7 @@ Future<void> openDocument(BuildContext context, Document d) {
       title: d.name,
       fileName: _fileName(d.name, d.isPdf ? 'pdf' : 'jpg'),
       pdf: d.isPdf,
-      load: () async => (await files.get(d.fileId)).readAsBytes(),
+      load: () => files.get(d.fileId),
     ),
   );
 }
@@ -100,9 +98,9 @@ class _FileScreenState extends State<FileScreen> {
       showToast(
         messenger,
         'সেভ হয়েছে',
-        action: ('খুলুন', () => launchUrl(to)),
+        action: kIsWeb ? null : ('খুলুন', () => launchUrl(to)),
       );
-    } on FileSystemException catch (e) {
+    } on Exception catch (e) {
       debugPrint('save: $e');
       showToast(messenger, 'সেভ করা যায়নি। অন্য জায়গায় চেষ্টা করুন।');
     }
@@ -222,9 +220,10 @@ class DocumentScreen extends StatefulWidget {
 }
 
 class _DocumentScreenState extends State<DocumentScreen> {
-  late Future<File> _file = _load();
+  late Future<Uint8List> _file = _load();
 
-  Future<File> _load() => context.read<Store>().files.get(widget.doc.fileId);
+  Future<Uint8List> _load() =>
+      context.read<Store>().files.get(widget.doc.fileId);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -250,13 +249,13 @@ class _DocumentScreenState extends State<DocumentScreen> {
             ],
           ),
           Expanded(
-            child: FutureBuilder<File>(
+            child: FutureBuilder<Uint8List>(
               future: _file,
               builder: (context, snap) => switch (snap) {
-                AsyncSnapshot(data: final file?) =>
+                AsyncSnapshot(data: final bytes?) =>
                   widget.doc.isPdf
                       ? PdfPreview(
-                          build: (_) => file.readAsBytes(),
+                          build: (_) => bytes,
                           canChangePageFormat: false,
                           canChangeOrientation: false,
                           canDebug: false,
@@ -264,7 +263,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
                         )
                       : InteractiveViewer(
                           maxScale: 6,
-                          child: Center(child: Image.file(file)),
+                          child: Center(child: Image.memory(bytes)),
                         ),
                 AsyncSnapshot(error: final e?) => Center(
                   child: Padding(

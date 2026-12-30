@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -105,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
       return;
     }
     final planned = await Reminder.plan(on: on, dueDay: s.dueDay);
-    if (isDesktop && !planned) {
+    if (isWindows && !planned) {
       showToast(messenger, 'উইন্ডোজে নোটিফিকেশন চালু করা যায়নি');
       return;
     }
@@ -140,14 +141,15 @@ class SettingsScreen extends StatelessWidget {
               onBack: s.dueDay <= 1 ? null : () => _setDueDay(s, s.dueDay - 1),
               onNext: s.dueDay >= 28 ? null : () => _setDueDay(s, s.dueDay + 1),
             ),
-            SwitchRow(
-              'মনে করিয়ে দিন',
-              detail: isDesktop
-                  ? 'ওই দিন সকাল ৯টার দিকে এই কম্পিউটারে নোটিফিকেশন'
-                  : 'ওই দিন সকাল ৯টার দিকে নোটিফিকেশন',
-              on: s.reminding,
-              onChanged: (v) => _remind(context, s, v),
-            ),
+            if (!kIsWeb)
+              SwitchRow(
+                'মনে করিয়ে দিন',
+                detail: isWindows
+                    ? 'ওই দিন সকাল ৯টার দিকে এই কম্পিউটারে নোটিফিকেশন'
+                    : 'ওই দিন সকাল ৯টার দিকে নোটিফিকেশন',
+                on: s.reminding,
+                onChanged: (v) => _remind(context, s, v),
+              ),
           ],
         ),
         SectionTitle(
@@ -239,7 +241,7 @@ class SettingsScreen extends StatelessWidget {
                 icon: LucideIcons.triangleAlert,
                 title: '${bn(s.refused)}টি তথ্য সার্ভার নেয়নি',
                 detail:
-                    'তথ্যগুলো এই ${isDesktop ? 'কম্পিউটারে' : 'ফোনে'} আছে। অ্যাপ আপডেট করে আবার পাঠান।',
+                    'তথ্যগুলো এই $deviceNameে আছে। অ্যাপ আপডেট করে আবার পাঠান।',
               ),
               const SizedBox(height: 8),
               AppButton(

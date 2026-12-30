@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -368,7 +369,7 @@ class _TenantsScreenState extends State<TenantsScreen> {
     );
     return isDesktop
         ? Tooltip(
-            message: 'নতুন ভাড়াটিয়া (Ctrl+N)',
+            message: kIsWeb ? 'নতুন ভাড়াটিয়া' : 'নতুন ভাড়াটিয়া (Ctrl+N)',
             excludeFromSemantics: true,
             child: button,
           )

@@ -24,7 +24,7 @@ class Reminder {
           requestBadgePermission: false,
           requestSoundPermission: false,
         ),
-        windows: isDesktop ? _windows() : null,
+        windows: isWindows ? _windows() : null,
       ),
     );
     _ready = true;
@@ -47,7 +47,7 @@ class Reminder {
 
   static Future<bool> askPermission() async {
     // Windows does not ask.
-    if (isDesktop) return true;
+    if (isWindows) return true;
     await _init();
     final android = _plugin
         .resolvePlatformSpecificImplementation<
@@ -66,6 +66,8 @@ class Reminder {
   /// Lines up the coming months, or none. Called at every start, so they
   /// never run out while the app is in use. False when it could not be done.
   static Future<bool> plan({required bool on, required int dueDay}) async {
+    // A closed web page cannot show one.
+    if (kIsWeb) return false;
     try {
       await _init();
       await _plugin.cancelAll();

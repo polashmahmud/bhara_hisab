@@ -467,7 +467,7 @@ void main() {
     expect(key('pay_save'), findsNothing);
     expect(phone.store.book('t1')!.payments, isEmpty);
     await tap(t, key('pay'));
-    await type(t, 'pay_amount', '5000');
+    // The whole amount is filled in: Enter alone takes it.
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle(t);
     expect(phone.store.book('t1')!.payments.single.amount, 5000);

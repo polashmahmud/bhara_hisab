@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
 import '../data/session.dart';
@@ -31,7 +33,12 @@ class _AuthScreenState extends State<AuthScreen> {
   late final _phone = TextEditingController(text: _session.account?.phone);
   final _pin = TextEditingController();
   final _again = TextEditingController();
-  bool _new = false;
+
+  /// The website's "new account" links end in `?new`.
+  late bool _new =
+      kIsWeb &&
+      _session.account == null &&
+      Uri.base.queryParameters.containsKey('new');
   bool _busy = false;
   String? _error;
 
@@ -63,7 +70,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final pin = bnToEn(_pin.text);
     try {
       await (_new ? _session.register(phone, pin) : _session.login(phone, pin));
-      if (!isDesktop) TextInput.finishAutofillContext();
+      TextInput.finishAutofillContext();
       await store.attach();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -196,14 +203,28 @@ class _AuthScreenState extends State<AuthScreen> {
                   }),
                 ),
         ),
+        if (kIsWeb) ...[
+          const SizedBox(height: 16),
+          Center(
+            child: LinkText(
+              'হোম পেজে ফিরুন',
+              onTap: () => launchUrl(
+                Uri.base.resolve('../'),
+                webOnlyWindowName: '_self',
+              ),
+            ),
+          ),
+        ],
       ],
     );
     return Scaffold(
-      body: isDesktop
-          ? EnterScope(
-              child: Center(child: SizedBox(width: 400, child: form)),
-            )
-          : SafeArea(child: AutofillGroup(child: form)),
+      body: AutofillGroup(
+        child: isDesktop
+            ? EnterScope(
+                child: Center(child: SizedBox(width: 400, child: form)),
+              )
+            : SafeArea(child: form),
+      ),
     );
   }
 }

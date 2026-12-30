@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -82,7 +81,7 @@ class Session extends ChangeNotifier {
       'phone': phone,
       'pin': pin,
       'app': appSlug,
-      'device': Platform.operatingSystem,
+      'device': kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase(),
     });
     api.token = res['token'] as String;
     account = Account.fromJson(res['user'] as Map<String, dynamic>);

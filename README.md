@@ -1,8 +1,8 @@
 # Bhara Hisab (ভাড়া হিসাব)
 
-A Flutter app for landlords in Bangladesh to track tenants, rent and dues, on phones and on Windows. The interface is in Bangla.
+A Flutter app for landlords in Bangladesh to track tenants, rent and dues, on phones, on Windows and in a browser. The interface is in Bangla.
 
-Sign in on both with the same mobile number and PIN, and they show the same data.
+Sign in on any of them with the same mobile number and PIN, and they show the same data.
 
 **Backend:** [polashmahmud/core-api](https://github.com/polashmahmud/core-api) (Laravel). The app needs it for sign-in, sync and stored documents. The same backend serves [Bidyut Hisab](https://github.com/polashmahmud/bidyut_hisab), an electricity tracker.
 
@@ -37,6 +37,17 @@ The Windows app has a sidebar, shows the tenant list and the open tenant side by
 | `Esc` | Close a form or go back |
 | Right-click a tenant | Collect rent, edit, move out, delete |
 
+## In a browser
+
+The website has a home page with links to sign in and to open an account. Both lead to the app at `/app/`: the Windows layout in a wide window, the phone layout in a narrow one or on a phone.
+
+It differs from the installed apps in a few ways:
+
+- It needs the internet to open. Once open, it keeps working offline and syncs later.
+- It has no rent-day notification.
+- It is open in one tab at a time.
+- `Ctrl+1` to `Ctrl+4`, `Ctrl+N` and `F5` belong to the browser. The other shortcuts work.
+
 ## Getting started
 
 You need Flutter with Dart 3.13.5 or newer. To build for Windows you also need Visual Studio with the **Desktop development with C++** workload, including **C++ ATL**.
@@ -65,9 +76,10 @@ You need Flutter with Dart 3.13.5 or newer. To build for Windows you also need V
    flutter pub get
    flutter run              # a phone or emulator
    flutter run -d windows   # Windows
+   flutter run -d chrome    # the website
    ```
 
-Debug builds use `http://10.0.2.2:8000` on the Android emulator and `http://127.0.0.1:8000` on Windows. On a real phone, pass your computer's address:
+Debug builds use `http://10.0.2.2:8000` on the Android emulator and `http://127.0.0.1:8000` on Windows and in a browser. On a real phone, pass your computer's address:
 
 ```bash
 flutter run --dart-define=API_URL=http://192.168.0.10:8000
@@ -104,6 +116,16 @@ The app is in `build/windows/x64/runner/Release`. Copy or zip the whole folder, 
 
 The database and downloaded files are kept in `%APPDATA%\Polash Mahmud\Bhara Hisab`, and the window's size and position in the registry under `HKEY_CURRENT_USER\Software\Polash Mahmud\Bhara Hisab`.
 
+### Website
+
+```bash
+flutter build web --no-web-resources-cdn --dart-define=API_URL=https://api.example.com
+```
+
+Upload everything in `build/web` to any static host. It must be served over HTTPS, or sign-in cannot store its token. core-api accepts requests from any website by default, so it needs no change.
+
+`web/sqlite3.wasm` and `web/sqflite_sw.js` are the browser's database. After upgrading `sqflite_common_ffi_web`, make them again with `dart run sqflite_common_ffi_web:setup --force`.
+
 ## Project layout
 
 | Path | Contents |
@@ -116,15 +138,21 @@ The database and downloaded files are kept in `%APPDATA%\Polash Mahmud\Bhara His
 | `lib/platform.dart` | `isDesktop`, which the shared pages use to choose their layout |
 | `lib/screens/home_shell.dart` | The phone app's tabs |
 | `lib/screens/desktop_shell.dart` | The Windows sidebar, navigation and keyboard shortcuts |
+| `lib/data/device_io.dart`, `lib/data/device_web.dart` | Where the database and files are kept, on a device and in a browser |
+| `web/index.html`, `web/home.css` | The website's home page |
+| `web/app/index.html` | The page that loads the app |
+| `third_party/bangla_pdf` | The PDF package with a one-line fix for browsers |
 | `windows/runner` | The native window: one instance, minimum size, remembered position |
 
 ## Privacy
 
-Tenants' photos and documents are sent to the backend you configure and to no other service. Only the account that uploaded a file can download it. Files are not encrypted on the server, so whoever runs it can read them. On Windows the downloaded copies are not encrypted either.
+Tenants' photos and documents are sent to the backend you configure and to no other service. Only the account that uploaded a file can download it. Files are not encrypted on the server, so whoever runs it can read them. The copies kept on Windows and in a browser are not encrypted either; logging out deletes them.
+
+In a browser, the PDF preview loads the pdf.js library from unpkg.com. The PDF itself is made and shown in the browser and is not sent there.
 
 ## Status
 
-Tested on an Android emulator. On Windows, automated tests cover the main flows, but printing, the file dialogs and opening WhatsApp have not been tried. The iOS project is included but has not been built or tested.
+Tested on an Android emulator. On Windows, automated tests cover the main flows, but printing, the file dialogs and opening WhatsApp have not been tried. The website was tried in Chrome only. The iOS project is included but has not been built or tested.
 
 ## License
 

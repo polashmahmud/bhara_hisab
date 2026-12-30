@@ -1,18 +1,17 @@
 import 'dart:async';
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart' show databaseFactoryFfi;
 
 import 'config.dart';
 import 'data/api.dart';
+import 'data/device_io.dart'
+    if (dart.library.js_interop) 'data/device_web.dart';
 import 'data/files.dart';
-import 'data/local_db.dart';
 import 'data/session.dart';
 import 'data/store.dart';
 import 'platform.dart';
@@ -25,21 +24,12 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) webLayout.start();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
   final session = Session(Api(apiUrl), DeviceSecretStore());
   await session.load();
-  final dir = await getApplicationSupportDirectory();
-  final store = Store(
-    // On Windows in %APPDATA%\Polash Mahmud\Bhara Hisab, with the files.
-    isDesktop
-        ? await LocalDb.open(
-            factory: databaseFactoryFfi,
-            path: p.join(dir.path, 'bhara_hisab.db'),
-          )
-        : await LocalDb.open(),
-    session,
-    FileBox(Directory(p.join(dir.path, 'files')), session.api),
-  );
+  final (db, files) = await openDevice();
+  final store = Store(db, session, FileBox(files, session.api));
   await store.load();
   if (session.signedIn) await store.attach();
   unawaited(Reminder.plan(on: store.reminding, dueDay: store.dueDay));
@@ -58,14 +48,19 @@ class BharaApp extends StatelessWidget {
       ChangeNotifierProvider.value(value: session),
       ChangeNotifierProvider.value(value: store),
     ],
-    child: MaterialApp(
-      title: 'ভাড়া হিসাব',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      locale: const Locale('bn'),
-      supportedLocales: const [Locale('bn'), Locale('en')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const _Gate(),
+    child: ListenableBuilder(
+      listenable: webLayout,
+      builder: (context, _) => MaterialApp(
+        key: ValueKey(webLayout.wide),
+        scrollBehavior: kIsWeb ? const _WebScroll() : null,
+        title: 'ভাড়া হিসাব',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        locale: const Locale('bn'),
+        supportedLocales: const [Locale('bn'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: const _Gate(),
+      ),
     ),
   );
 }
@@ -99,4 +94,12 @@ class _GateState extends State<_Gate> {
       Stage.ready => isDesktop ? const DesktopShell() : const HomeShell(),
     };
   }
+}
+
+/// Lets a mouse drag what scrolls sideways, as a finger does.
+class _WebScroll extends MaterialScrollBehavior {
+  const _WebScroll();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
 }

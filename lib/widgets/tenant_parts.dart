@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -86,7 +86,7 @@ class TenantAvatar extends StatefulWidget {
 }
 
 class _TenantAvatarState extends State<TenantAvatar> {
-  Future<File>? _photo;
+  Future<Uint8List>? _photo;
 
   @override
   void initState() {
@@ -108,12 +108,12 @@ class _TenantAvatarState extends State<TenantAvatar> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<File>(
+  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _photo,
     builder: (context, snap) => ClipRRect(
       borderRadius: BorderRadius.circular(widget.size),
       child: snap.data != null && _photo != null
-          ? Image.file(
+          ? Image.memory(
               snap.data!,
               width: widget.size,
               height: widget.size,
