@@ -13,7 +13,7 @@ val keys = Properties().apply {
 }
 
 android {
-    namespace = "com.plashmahmud.bhara_hisab"
+    namespace = "com.polashmahmud.bhara_hisab"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.plashmahmud.bhara_hisab"
+        applicationId = "com.polashmahmud.bhara_hisab"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
